@@ -1,0 +1,106 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "go: test mes-core",
+      "type": "shell",
+      "command": "go test -count=1 ./...",
+      "options": {
+        "cwd": "${workspaceFolder}/services/mes-core"
+      },
+      "group": "test",
+      "problemMatcher": [
+        "$go"
+      ]
+    },
+    {
+      "label": "go: test device-gateway",
+      "type": "shell",
+      "command": "go test -count=1 ./...",
+      "options": {
+        "cwd": "${workspaceFolder}/services/device-gateway"
+      },
+      "group": "test",
+      "problemMatcher": [
+        "$go"
+      ]
+    },
+    {
+      "label": "go: test device-simulators",
+      "type": "shell",
+      "command": "go test -count=1 ./...",
+      "options": {
+        "cwd": "${workspaceFolder}/services/device-simulators"
+      },
+      "group": "test",
+      "problemMatcher": [
+        "$go"
+      ]
+    },
+    {
+      "label": "go: test integration-hub",
+      "type": "shell",
+      "command": "go test -count=1 ./...",
+      "options": {
+        "cwd": "${workspaceFolder}/services/integration-hub"
+      },
+      "group": "test",
+      "problemMatcher": [
+        "$go"
+      ]
+    },
+    {
+      "label": "go: vet all",
+      "type": "shell",
+      "command": "make vet",
+      "problemMatcher": [
+        "$go"
+      ]
+    },
+    {
+      "label": "ui: install",
+      "type": "shell",
+      "command": "npm install",
+      "options": {
+        "cwd": "${workspaceFolder}/web/mes-ui"
+      }
+    },
+    {
+      "label": "ui: dev",
+      "type": "shell",
+      "command": "npm run dev",
+      "isBackground": true,
+      "options": {
+        "cwd": "${workspaceFolder}/web/mes-ui"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "ui: build",
+      "type": "shell",
+      "command": "npm run build",
+      "group": "build",
+      "options": {
+        "cwd": "${workspaceFolder}/web/mes-ui"
+      }
+    },
+    {
+      "label": "dev: stand up",
+      "type": "shell",
+      "command": "docker compose -f deploy/docker-compose.dev.yml --env-file deploy/.env.dev up -d --build",
+      "problemMatcher": []
+    },
+    {
+      "label": "dev: stand down",
+      "type": "shell",
+      "command": "docker compose -f deploy/docker-compose.dev.yml --env-file deploy/.env.dev down",
+      "problemMatcher": []
+    },
+    {
+      "label": "sec: gitleaks",
+      "type": "shell",
+      "command": "gitleaks detect --config .gitleaks.toml --redact",
+      "problemMatcher": []
+    }
+  ]
+}

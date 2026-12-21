@@ -1,0 +1,58 @@
+# DEV-стенд MES_Pharma: PostgreSQL 16, OpenLDAP, эмуляторы оборудования.
+# Значения задаются в deploy/.env.dev (см. .env.dev.example). Эмуляторы не используются в PROD.
+name: mes-pharma-dev
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-mes_dev}
+      POSTGRES_USER: ${POSTGRES_USER:-mes_dev}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в deploy/.env.dev}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../services/mes-core/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mes_dev} -d ${POSTGRES_DB:-mes_dev}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  openldap:
+    image: osixia/openldap:1.5.0
+    environment:
+      LDAP_ORGANISATION: ${LDAP_ORGANISATION:-MES_Pharma DEV}
+      LDAP_DOMAIN: ${LDAP_DOMAIN:-dev.mes.local}
+      LDAP_ADMIN_PASSWORD: ${LDAP_ADMIN_PASSWORD:?Задайте LDAP_ADMIN_PASSWORD в deploy/.env.dev}
+    ports:
+      - "127.0.0.1:${LDAP_PORT:-389}:389"
+    volumes:
+      - ldapdata:/var/lib/ldap
+
+  device-simulators:
+    build:
+      context: ../services/device-simulators
+      dockerfile: ../../deploy/docker/Dockerfile.go-service
+      args:
+        SERVICE: device-simulators
+        CMD_PATH: ./cmd/simulators
+    environment:
+      MES_ENV: dev
+      SIM_SCALE_ADDR: ":4001"
+      SIM_SCALE_VENDOR: ${SIM_SCALE_VENDOR:-sartorius}
+      SIM_PRINTER_ADDR: ":9143"
+      SIM_SCANNER_ADDR: ":4101"
+      SIM_PRINT_JOBS_DIR: /data/print-jobs
+    ports:
+      - "127.0.0.1:4001:4001"
+      - "127.0.0.1:4101:4101"
+      - "127.0.0.1:9143:9143"
+    volumes:
+      - printjobs:/data/print-jobs
+
+volumes:
+  pgdata:
+  ldapdata:
+  printjobs:

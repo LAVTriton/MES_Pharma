@@ -1,0 +1,17 @@
+# Многостадийная сборка Go-сервиса. ARG SERVICE — каталог сервиса относительно корня сборки.
+# В закрытом контуре базовые образы и модули берутся только из внутреннего реестра (ARG-переопределение).
+ARG GO_BASE=golang:1.23-bookworm
+ARG RUNTIME_BASE=gcr.io/distroless/static-debian12:nonroot
+FROM ${GO_BASE} AS build
+ARG CMD_PATH
+WORKDIR /src
+COPY go.mod ./
+RUN go mod download
+COPY . .
+ENV CGO_ENABLED=0
+RUN go build -trimpath -ldflags="-s -w" -o /out/service ${CMD_PATH}
+
+FROM ${RUNTIME_BASE}
+COPY --from=build /out/service /service
+USER nonroot
+ENTRYPOINT ["/service"]

@@ -1,0 +1,32 @@
+# Конфигурация среды TEST (шаблон). Секреты подставляются из защищённого хранилища (Vault) при развёртывании.
+environment: test
+
+mes_core:
+  listen_addr: ":8080"
+  tls:
+    min_version: "1.3"
+    cert_file: "/etc/mes/tls/mes-core.crt"
+    key_file: "/etc/mes/tls/mes-core.key"
+  database:
+    # Учётные данные из Vault; строка подключения формируется при запуске
+    host: "CHANGE_ME"
+    port: 5432
+    name: "mes_test"
+    ssl_mode: "verify-full"
+    credentials_ref: "vault:secret/mes/test/db"
+  auth:
+    oidc_issuer: "https://idp.CHANGE_ME"
+    ldap_urls: ["ldaps://dc1.CHANGE_ME:636", "ldaps://dc2.CHANGE_ME:636"]
+    ca_pinning: true
+  audit:
+    signer: "vault-transit"
+    transit_key: "mes-audit-test"
+    external_anchor: "syslog+tls://siem.CHANGE_ME:6514"
+  simulators:
+    enabled: true   # допускается только режим автотестов
+deploy:
+  image_signature_verification: "cosign"
+  registry: "harbor.CHANGE_ME/mes-pharma"
+validation:
+  generate_iq_oq_package: true
+  dast_profile: "owasp-api-top10"

@@ -1,0 +1,56 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "MES Core (DEV)",
+      "type": "go",
+      "request": "launch",
+      "mode": "auto",
+      "program": "${workspaceFolder}/services/mes-core/cmd/mes-core",
+      "env": {
+        "MES_ENV": "dev"
+      },
+      "envFile": "${workspaceFolder}/deploy/.env.dev"
+    },
+    {
+      "name": "Device Gateway (DEV)",
+      "type": "go",
+      "request": "launch",
+      "mode": "auto",
+      "program": "${workspaceFolder}/services/device-gateway/cmd/device-gateway",
+      "env": {
+        "MES_ENV": "dev"
+      },
+      "envFile": "${workspaceFolder}/deploy/.env.dev"
+    },
+    {
+      "name": "Device Simulators (DEV)",
+      "type": "go",
+      "request": "launch",
+      "mode": "auto",
+      "program": "${workspaceFolder}/services/device-simulators/cmd/simulators",
+      "env": {
+        "MES_ENV": "dev"
+      },
+      "envFile": "${workspaceFolder}/deploy/.env.dev"
+    },
+    {
+      "name": "Integration Hub (DEV)",
+      "type": "go",
+      "request": "launch",
+      "mode": "auto",
+      "program": "${workspaceFolder}/services/integration-hub/cmd/integration-hub",
+      "env": {
+        "MES_ENV": "dev"
+      },
+      "envFile": "${workspaceFolder}/deploy/.env.dev"
+    },
+    {
+      "name": "MES UI (Chrome)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:5173",
+      "webRoot": "${workspaceFolder}/web/mes-ui"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+# Сборка и бинарные файлы
+bin/
+dist/
+build/
+*.exe
+*.test
+*.out
+coverage.*
+# Зависимости
+node_modules/
+vendor/
+# Окружение и секреты (только *.example допускаются в репозитории)
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.jks
+secrets/
+deploy/environments/*/config.yaml
+# Данные эмуляторов и локальные артефакты
+var/
+*.log
+sbom*.json
+# IDE и ОС
+.idea/
+.DS_Store
+Thumbs.db
+.vscode/*.local.json
