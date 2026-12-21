@@ -77,12 +77,12 @@ func (s *Simulator) handle(conn net.Conn) {
 	}
 	id := fmt.Sprintf("%d", time.Now().UnixNano())
 	dataFile := filepath.Join(s.jobsDir, id+".lbl")
-	if err := os.WriteFile(dataFile, data, 0o640); err != nil {
+	if err := os.WriteFile(dataFile, data, 0o600); err != nil {
 		s.log.Error("не удалось сохранить задание", "error", err)
 		return
 	}
 	meta := JobMeta{JobID: id, ReceivedAt: time.Now().UTC(), Remote: conn.RemoteAddr().String(), Language: lang, Bytes: len(data), DataFile: dataFile}
 	b, _ := json.MarshalIndent(meta, "", "  ")
-	_ = os.WriteFile(filepath.Join(s.jobsDir, id+".meta.json"), b, 0o640)
+	_ = os.WriteFile(filepath.Join(s.jobsDir, id+".meta.json"), b, 0o600)
 	s.log.Info("принято задание печати", "job_id", id, "language", lang, "bytes", len(data))
 }

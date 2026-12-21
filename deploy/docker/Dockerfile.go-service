@@ -1,6 +1,6 @@
 # Многостадийная сборка Go-сервиса. ARG SERVICE — каталог сервиса относительно корня сборки.
 # В закрытом контуре базовые образы и модули берутся только из внутреннего реестра (ARG-переопределение).
-ARG GO_BASE=golang:1.23-bookworm
+ARG GO_BASE=golang:1.27.5-bookworm
 ARG RUNTIME_BASE=gcr.io/distroless/static-debian12:nonroot
 FROM ${GO_BASE} AS build
 ARG CMD_PATH
