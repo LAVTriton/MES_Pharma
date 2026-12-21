@@ -23,9 +23,15 @@ func main() {
 		os.Exit(1)
 	}
 
+	handler, err := httpapi.BuildRouter(cfg, logger)
+	if err != nil {
+		logger.Error("ошибка инициализации подсистемы безопасности MES Core", "error", err)
+		os.Exit(1)
+	}
+
 	srv := &http.Server{
 		Addr:              cfg.ListenAddr,
-		Handler:           httpapi.NewRouter(cfg, logger),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

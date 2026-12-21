@@ -2,16 +2,29 @@
 
 Защищённая отказоустойчивая on-premise Enterprise MES-платформа для фармацевтического производства твёрдых и жидких лекарственных форм. Платформа проектируется и разрабатывается в соответствии с требованиями GMP РФ и ЕАЭС, FDA 21 CFR Part 11, GAMP 5 и принципами целостности данных ALCOA+.
 
-> Текущий этап: **Этап 0 — инициализация монорепозитория, архитектура v2.0 и DevSecOps-каркас.** Прикладная бизнес-логика будет реализована на последующих этапах.
+> Текущий этап: **Этап 1 — фундамент информационной безопасности и целостности данных** (Crypto Provider Interface, неизменяемый Audit Trail с хеш-цепочкой и якорением, аутентификация OIDC/AD и RBAC, электронные подписи 21 CFR Part 11 с правилом «четыре глаза», автотесты GAMP 5 `OQ-01`–`OQ-04`, раздел UI «Безопасность и Audit Trail»).
 
 ## Ключевые характеристики
 
 - Полностью автономная эксплуатация on-premise без облачных зависимостей (Air-Gapped Supply Chain).
 - Целевая платформа: Astra Linux Special Edition (ЗПС, мандатный контроль целостности), СУБД PostgreSQL 16+ / Postgres Pro.
-- Доменная аутентификация: внутренний OIDC IdP + Windows Active Directory (Kerberos/SPNEGO, LDAPS 636/TCP с CA Pinning).
-- Неизменяемый Audit Trail (append-only, хеш-цепочка SHA-256, подпись Vault Transit, внешнее якорение в SIEM/WORM).
-- Электронные подписи по 21 CFR Part 11 с повторной аутентификацией и правилом «четыре глаза».
+- Доменная аутентификация: внутренний OIDC IdP + Windows Active Directory (Kerberos/SPNEGO, LDAPS 636/TCP с CA Pinning), матрица RBAC с разделением обязанностей.
+- Неизменяемый Audit Trail (append-only, хеш-цепочка SHA-256, криптоподпись Ed25519 / HashiCorp Vault Transit по TLS 1.3, внешнее якорение RFC 5424 SIEM/WORM).
+- Электронные подписи по 21 CFR Part 11 с обязательной повторной аутентификацией и жёстким правилом «четыре глаза» (аудит всех успешных и отклонённых попыток).
 - Crypto Provider Interface с заделом под ГОСТ Р 34.10-2012 / 34.11-2012.
+
+## Реализованные API Этапа 1 (`mes-core`)
+
+| Метод и маршрут | Доступ | Назначение |
+|---|---|---|
+| `GET /healthz`, `GET /readyz` | Публичный | Проверка готовности ядра и активного криптопровайдера |
+| `GET /api/v1/auth/dev-accounts`, `POST /api/v1/auth/dev-token` | Только `DEV`/`TEST` (отключено в `PROD`) | Список тестовых учётных записей и выпуск локального JWT |
+| `GET /api/v1/auth/me` | Аутентифицированный | Текущий субъект, роли и эффективные разрешения RBAC |
+| `GET /api/v1/audit` | `audit:read` | Просмотр неизменяемого журнала аудита с фильтрацией |
+| `GET /api/v1/audit/verify` | `audit:verify` | Полная верификация последовательности, SHA-256 и подписей цепочки |
+| `POST /api/v1/esign/sign` | `esign:sign` | Первичная электронная подпись 21 CFR Part 11 |
+| `POST /api/v1/esign/cosign` | `esign:cosign` | Второе подписание («четыре глаза», роли `supervisor`/`qa`) |
+| `GET /api/v1/esign` | `esign:read` | Просмотр зарегистрированных электронных подписей |
 
 ## Модули первой очереди (MVP)
 
@@ -31,7 +44,7 @@
 |---|---|---|
 | DEV | Разработка и модульное тестирование | Эмуляторы оборудования, тестовый каталог OpenLDAP, запрет производственных данных |
 | TEST | QA, интеграционное тестирование, DAST, валидация IQ/OQ/PQ | Только подписанные образы (Cosign) из внутреннего реестра |
-| PROD | Промышленная эксплуатация 24/7 | HAProxy + Keepalived, Active-Active, PostgreSQL x3 (Patroni, ANY 1), Vault; эмуляторы исключены |
+| PROD | Промышленная эксплуатация 24/7 | HAProxy + Keepalived, Active-Active, PostgreSQL x3 (Patroni, ANY 1), Vault; эмуляторы и DEV-провайдер исключены |
 
 ## Структура репозитория
 
@@ -43,8 +56,8 @@ MES_Pharma/
 │   ├── architecture/        # Архитектура v2.0 и решения ADR
 │   └── gmp-validation/      # Шаблоны GAMP 5: URS, FS, IQ/OQ, матрица трассируемости
 ├── services/
-│   ├── mes-core/            # Ядро MES (Go)
-│   ├── device-gateway/      # Шлюз производственного оборудования (Go)
+│   ├── mes-core/            # Ядро MES (Go 1.27.5): crypto, audit, auth, esign, httpapi
+│   ├── device-gateway/      # Шлюз производственного оборудования (Go 1.27.5)
 │   ├── device-simulators/   # Эмуляторы весов, сканера и принтера (только DEV/TEST)
 │   └── integration-hub/     # Изолированный шлюз интеграций SAP ERP/EWM, PharmTrace
 ├── web/mes-ui/              # Клиентское приложение (React + TypeScript + Vite)
@@ -54,7 +67,7 @@ MES_Pharma/
 
 ## Запуск DEV-стенда
 
-Требования к рабочему месту: Git, Go 1.23+, Node.js 20+ (LTS), Docker (Docker Desktop / Docker Engine), VS Code.
+Требования к рабочему месту: Git, Go 1.27.5, Node.js 20+ (LTS), Docker (Docker Desktop / Docker Engine), VS Code.
 
 ```bash
 cp deploy/.env.dev.example deploy/.env.dev   # заполнить локальные значения (не коммитить)

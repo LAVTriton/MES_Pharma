@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import SecurityPanel from "./SecurityPanel";
 
 interface Module {
   id: string;
@@ -7,6 +8,7 @@ interface Module {
 }
 
 const MODULES: Module[] = [
+  { id: "security", title: "Безопасность и Audit Trail", description: "Доменная аутентификация OIDC/AD, матрица RBAC, неизменяемый Audit Trail и электронные подписи 21 CFR Part 11" },
   { id: "equipment", title: "Оборудование и помещения", description: "Статусы чистоты, CHT/DHT, Line Clearance, поверки, eLogbook" },
   { id: "recipes", title: "Рецептуры MBR", description: "Жизненный цикл ISA-88, модульные блоки, компенсация активности АФС" },
   { id: "inventory", title: "Движение сырья", description: "Партии и тарные места, статусы качества, FEFO" },
@@ -48,7 +50,11 @@ export default function App() {
       <main className="content">
         <h2>{current.title}</h2>
         <p>{current.description}</p>
-        <p className="note">Этап 0: каркас клиентского приложения. Функциональность модулей реализуется на последующих этапах.</p>
+        {current.id === "security" ? (
+          <SecurityPanel />
+        ) : (
+          <p className="note">Модуль запланирован к реализации на последующих этапах дорожной карты MES_Pharma.</p>
+        )}
       </main>
     </div>
   );
