@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { Principal } from "./api";
 import EBRPanel from "./EBRPanel";
 import EquipmentPanel from "./EquipmentPanel";
+import IntegrationsPanel from "./IntegrationsPanel";
 import InventoryPanel from "./InventoryPanel";
 import RecipesPanel from "./RecipesPanel";
+import ReportsPanel from "./ReportsPanel";
 import SecurityPanel from "./SecurityPanel";
 import WeighDispensePanel from "./WeighDispensePanel";
 
@@ -20,6 +22,8 @@ const MODULES: Module[] = [
   { id: "inventory", title: "Движение сырья", description: "Партии и тарные места (HU), статусы качества QA, автоматический подбор FEFO, прослеживаемость Genealogy" },
   { id: "wd", title: "Weigh & Dispense", description: "Fail-Closed взвешивание по MT-SICS/SBI, Potency Compensation, FEFO, правило «четырёх глаз» и печать ZPL" },
   { id: "ebr", title: "eBR Execution и RBE", description: "Электронный маршрутный лист (eBR), контроль IPC, автоматические отклонения (Deviations/CAPA), RBE и выпуск серии QA" },
+  { id: "integrations", title: "Интеграции (ERP / LIMS / МДЛП)", description: "Подключаемые адаптеры ERP / SAP EWM, LIMS и «Честный ЗНАК» / МДЛП, автономные симуляторы (вне PROD) и журнал обменов" },
+  { id: "reports", title: "Регламентная отчётность GMP", description: "Подписанное сводное досье серии eBR (SHA-256 + HTML), прослеживаемость Genealogy, реестр отклонений и экспорт Audit Trail" },
 ];
 
 type Health = "unknown" | "ok" | "down";
@@ -77,8 +81,12 @@ export default function App() {
           <InventoryPanel sessionJwt={sessionJwt} principal={principal} />
         ) : current.id === "wd" ? (
           <WeighDispensePanel sessionJwt={sessionJwt} />
-        ) : (
+        ) : current.id === "ebr" ? (
           <EBRPanel sessionJwt={sessionJwt} principal={principal} />
+        ) : current.id === "integrations" ? (
+          <IntegrationsPanel sessionJwt={sessionJwt} />
+        ) : (
+          <ReportsPanel sessionJwt={sessionJwt} />
         )}
       </main>
     </div>

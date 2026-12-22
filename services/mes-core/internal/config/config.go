@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -28,6 +29,8 @@ type Config struct {
 	ReAuthMaxAge      time.Duration
 	SyslogAddr        string
 	DeviceGatewayURL  string
+	IntegrationHubURL string
+	IntegrationMode   string
 	ShutdownTimeout   time.Duration
 }
 
@@ -66,6 +69,8 @@ func Load() (Config, error) {
 		ReAuthMaxAge:      time.Duration(reAuthSec) * time.Second,
 		SyslogAddr:        os.Getenv("MES_SYSLOG_ADDR"),
 		DeviceGatewayURL:  os.Getenv("MES_DEVICE_GATEWAY_URL"),
+		IntegrationHubURL: strings.TrimSpace(os.Getenv("MES_INTEGRATION_HUB_URL")),
+		IntegrationMode:   strings.ToUpper(strings.TrimSpace(os.Getenv("MES_INTEGRATION_MODE"))),
 		ShutdownTimeout:   20 * time.Second,
 	}
 
@@ -76,6 +81,9 @@ func Load() (Config, error) {
 	}
 	if c.Env == "prod" && (c.TLSCertFile == "" || c.TLSKeyFile == "") {
 		return c, fmt.Errorf("в среде PROD обязательны MES_TLS_CERT_FILE и MES_TLS_KEY_FILE")
+	}
+	if c.Env == "prod" && c.IntegrationMode == "SIMULATOR" {
+		return c, fmt.Errorf("в среде PROD программно запрещён режим MES_INTEGRATION_MODE=SIMULATOR")
 	}
 	return c, nil
 }

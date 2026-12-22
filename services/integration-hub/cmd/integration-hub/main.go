@@ -1,5 +1,6 @@
-// Команда integration-hub запускает изолированный шлюз корпоративных интеграций (SAP ERP, SAP EWM, PharmTrace).
-// Шлюз не имеет прямого доступа к БД ядра MES: обмен заданиями выполняется только по gRPC over mTLS (8444/TCP).
+// Команда integration-hub запускает изолированный шлюз корпоративных интеграций
+// (ERP / SAP EWM, LIMS, сериализация и агрегация «Честный ЗНАК» / МДЛП).
+// Шлюз не имеет прямого доступа к БД ядра MES.
 package main
 
 import (
@@ -10,6 +11,8 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/LAVTriton/MES_Pharma/services/integration-hub/internal/hubapi"
 )
 
 func main() {
@@ -18,18 +21,27 @@ func main() {
 		logger.Error("Integration Hub не должен иметь доступа к БД ядра: удалите MES_DATABASE_URL из конфигурации")
 		os.Exit(1)
 	}
-	addr := os.Getenv("HUB_HEALTH_ADDR")
-	if addr == "" {
-		addr = "127.0.0.1:8092"
+
+	cfg := hubapi.LoadConfigFromEnv()
+	hubSrv, err := hubapi.NewServer(cfg)
+	if err != nil {
+		logger.Error("ошибка инициализации Integration Hub", "error", err)
+		os.Exit(1)
 	}
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+
+	srv := &http.Server{
+		Addr:              cfg.ListenAddr,
+		Handler:           hubSrv.Handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() {
-		logger.Info("запуск Integration Hub", "health_addr", addr)
+		logger.Info("запуск Integration Hub", "addr", cfg.ListenAddr, "env", cfg.Env, "mode", cfg.Mode)
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			logger.Error("ошибка сервера", "error", err)
 			stop()

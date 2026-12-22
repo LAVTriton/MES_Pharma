@@ -122,3 +122,17 @@ make run-core                                # MES Core на http://localhost:80
 - [ADR-005 DevSecOps, Air-Gapped и Validation-as-Code](docs/architecture/ADR-005-devsecops-airgapped-validation.md)
 - [Шаблоны валидации GAMP 5](docs/gmp-validation/)
 
+## Интеграционный контур (Этап 4): автономные симуляторы и подключение промышленных систем
+
+В `services/integration-hub` и `services/mes-core/internal/integrations` реализованы подключаемые адаптеры для ERP / SAP EWM, LIMS и системы сериализации «Честный ЗНАК» / МДЛП (GS1), а также автономные симуляторы этих систем для стендов `dev` и `test`. В среде `PROD` (`MES_ENV=prod`) симуляторы программно заблокированы, а отсутствие промышленных адресов переводит коннекторы в режим **Fail-Closed**.
+
+### Переключение с автономных симуляторов на промышленные системы
+
+| Переменная окружения | Назначение | Режим автономного стенда (`dev`/`test`) | Промышленная эксплуатация (`prod`) |
+|---|---|---|---|
+| `MES_ENV` | Контур эксплуатации | `dev` или `test` | `prod` |
+| `MES_INTEGRATION_MODE` | Режим интеграций | `SIMULATOR` (по умолчанию в `dev`, если URL не заданы) | `LIVE` (`SIMULATOR` программно запрещён) |
+| `MES_INTEGRATION_HUB_URL` | Адрес `integration-hub` для `mes-core` | не задан (встроенные симуляторы) или `http://127.0.0.1:8092` | `https://integration-hub.mes.internal:8444` |
+| `MES_ERP_BASE_URL` / `MES_ERP_AUTH_HEADER_VALUE` | Промышленный шлюз ERP / SAP EWM | не задан | URL и учётные данные из защищённого хранилища |
+| `MES_LIMS_BASE_URL` / `MES_LIMS_AUTH_HEADER_VALUE` | Промышленный шлюз LIMS | не задан | URL и учётные данные из защищённого хранилища |
+| `MES_SERIALIZATION_BASE_URL` / `MES_SERIALIZATION_API_KEY` | Промышленный шлюз «Честный ЗНАК» / МДЛП | не задан | URL и ключ API из защищённого хранилища |

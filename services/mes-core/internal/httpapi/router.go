@@ -19,8 +19,10 @@ import (
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/ebr"
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/equipment"
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/esign"
+	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/integrations"
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/inventory"
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/recipes"
+	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/reports"
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/weighdispense"
 )
 
@@ -39,6 +41,8 @@ type Dependencies struct {
 	WeighDispense *weighdispense.Service
 	EBR           *ebr.Service
 	SimDevices    *weighdispense.SimulatedDeviceClient
+	Integrations  *integrations.Service
+	Reports       *reports.Service
 }
 
 // BuildDependencies инициализирует криптопровайдер, журнал аудита, OIDC/RBAC, электронные подписи
@@ -180,6 +184,18 @@ func BuildDependencies(cfg config.Config) (Dependencies, error) {
 	if err != nil {
 		return Dependencies{}, err
 	}
+	intSvc, err := integrations.NewService(integrations.Config{
+		Env:    cfg.Env,
+		Mode:   integrations.Mode(cfg.IntegrationMode),
+		HubURL: cfg.IntegrationHubURL,
+	}, auditSvc)
+	if err != nil {
+		return Dependencies{}, err
+	}
+	repSvc, err := reports.NewService(provider, auditSvc, esignSvc, eqSvc, recSvc, invSvc, wdSvc, ebrSvc)
+	if err != nil {
+		return Dependencies{}, err
+	}
 
 	deps := Dependencies{
 		Crypto:        provider,
@@ -193,6 +209,8 @@ func BuildDependencies(cfg config.Config) (Dependencies, error) {
 		WeighDispense: wdSvc,
 		EBR:           ebrSvc,
 		SimDevices:    simDevices,
+		Integrations:  intSvc,
+		Reports:       repSvc,
 	}
 
 	// Преднастроенные демонстрационные данные загружаются строго в среде DEV (в PROD — программный запрет).
@@ -369,6 +387,7 @@ func NewRouter(cfg config.Config, logger *slog.Logger, deps Dependencies) http.H
 	// Производственные маршруты Этапа 2 (Оборудование, Рецептуры MBR, Сырьё и FEFO).
 	registerStage2Routes(mux, withPerm, deps)
 	registerStage3Routes(mux, withPerm, deps)
+	registerStage4Routes(mux, withPerm, deps)
 
 	var handler http.Handler = mux
 	handler = requestLog(logger, handler)

@@ -39,12 +39,16 @@ const (
 	PermBatchRelease       Permission = "batch:release"
 	PermDeviationRead      Permission = "deviation:read"
 	PermDeviationResolve   Permission = "deviation:resolve"
+	PermIntegrationsRead   Permission = "integrations:read"
+	PermIntegrationsSync   Permission = "integrations:sync"
+	PermReportsRead        Permission = "reports:read"
+	PermReportsExport      Permission = "reports:export"
 	PermSystemAdmin        Permission = "system:admin"
 )
 
 // rolePermissions фиксирует матрицу разделения обязанностей (Segregation of Duties, GMP Annex 11).
 // Администратор системы не имеет прав производственного исполнения, дозирования,
-// закрытия отклонений и выпуска серий QA.
+// закрытия отклонений, синхронизации внешних систем и выпуска серий QA.
 var rolePermissions = map[Role][]Permission{
 	RoleOperator: {
 		PermBatchRead,
@@ -59,6 +63,8 @@ var rolePermissions = map[Role][]Permission{
 		PermRecipeRead,
 		PermInventoryRead,
 		PermInventoryOperate,
+		PermIntegrationsRead,
+		PermReportsRead,
 	},
 	RoleSupervisor: {
 		PermBatchRead,
@@ -77,6 +83,10 @@ var rolePermissions = map[Role][]Permission{
 		PermRecipeManage,
 		PermInventoryRead,
 		PermInventoryOperate,
+		PermIntegrationsRead,
+		PermIntegrationsSync,
+		PermReportsRead,
+		PermReportsExport,
 	},
 	RoleQA: {
 		PermBatchRead,
@@ -98,6 +108,10 @@ var rolePermissions = map[Role][]Permission{
 		PermInventoryRead,
 		PermInventoryOperate,
 		PermInventoryQuality,
+		PermIntegrationsRead,
+		PermIntegrationsSync,
+		PermReportsRead,
+		PermReportsExport,
 	},
 	RoleMetrologist: {
 		PermBatchRead,
@@ -108,6 +122,7 @@ var rolePermissions = map[Role][]Permission{
 		PermESignSign,
 		PermESignRead,
 		PermAuditRead,
+		PermReportsRead,
 	},
 	RoleAuditor: {
 		PermBatchRead,
@@ -118,6 +133,9 @@ var rolePermissions = map[Role][]Permission{
 		PermEquipmentRead,
 		PermRecipeRead,
 		PermInventoryRead,
+		PermIntegrationsRead,
+		PermReportsRead,
+		PermReportsExport,
 	},
 	RoleAdmin: {
 		PermSystemAdmin,
@@ -126,6 +144,8 @@ var rolePermissions = map[Role][]Permission{
 		PermAuditRead,
 		PermAuditVerify,
 		PermESignRead,
+		PermIntegrationsRead,
+		PermReportsRead,
 	},
 }
 
