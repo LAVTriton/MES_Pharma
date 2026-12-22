@@ -27,6 +27,7 @@ type Config struct {
 	OIDCAudience      string
 	ReAuthMaxAge      time.Duration
 	SyslogAddr        string
+	DeviceGatewayURL  string
 	ShutdownTimeout   time.Duration
 }
 
@@ -64,6 +65,7 @@ func Load() (Config, error) {
 		OIDCAudience:      getenv("MES_OIDC_AUDIENCE", "mes-core"),
 		ReAuthMaxAge:      time.Duration(reAuthSec) * time.Second,
 		SyslogAddr:        os.Getenv("MES_SYSLOG_ADDR"),
+		DeviceGatewayURL:  os.Getenv("MES_DEVICE_GATEWAY_URL"),
 		ShutdownTimeout:   20 * time.Second,
 	}
 

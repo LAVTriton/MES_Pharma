@@ -33,15 +33,24 @@ const (
 	PermInventoryRead      Permission = "inventory:read"
 	PermInventoryOperate   Permission = "inventory:operate"
 	PermInventoryQuality   Permission = "inventory:quality"
+	PermWeighDispense      Permission = "weighdispense:execute"
+	PermBatchRead          Permission = "batch:read"
 	PermBatchExecute       Permission = "batch:execute"
+	PermBatchRelease       Permission = "batch:release"
+	PermDeviationRead      Permission = "deviation:read"
+	PermDeviationResolve   Permission = "deviation:resolve"
 	PermSystemAdmin        Permission = "system:admin"
 )
 
 // rolePermissions фиксирует матрицу разделения обязанностей (Segregation of Duties, GMP Annex 11).
-// Администратор системы не имеет прав производственного исполнения и выпуска серий QA.
+// Администратор системы не имеет прав производственного исполнения, дозирования,
+// закрытия отклонений и выпуска серий QA.
 var rolePermissions = map[Role][]Permission{
 	RoleOperator: {
+		PermBatchRead,
 		PermBatchExecute,
+		PermWeighDispense,
+		PermDeviationRead,
 		PermESignSign,
 		PermESignRead,
 		PermAuditRead,
@@ -52,7 +61,10 @@ var rolePermissions = map[Role][]Permission{
 		PermInventoryOperate,
 	},
 	RoleSupervisor: {
+		PermBatchRead,
 		PermBatchExecute,
+		PermWeighDispense,
+		PermDeviationRead,
 		PermESignSign,
 		PermESignCosign,
 		PermESignRead,
@@ -67,6 +79,10 @@ var rolePermissions = map[Role][]Permission{
 		PermInventoryOperate,
 	},
 	RoleQA: {
+		PermBatchRead,
+		PermBatchRelease,
+		PermDeviationRead,
+		PermDeviationResolve,
 		PermRecipeRead,
 		PermRecipeManage,
 		PermRecipeApprove,
@@ -84,6 +100,7 @@ var rolePermissions = map[Role][]Permission{
 		PermInventoryQuality,
 	},
 	RoleMetrologist: {
+		PermBatchRead,
 		PermEquipmentRead,
 		PermEquipmentManage,
 		PermEquipmentCalibrate,
@@ -93,6 +110,8 @@ var rolePermissions = map[Role][]Permission{
 		PermAuditRead,
 	},
 	RoleAuditor: {
+		PermBatchRead,
+		PermDeviationRead,
 		PermAuditRead,
 		PermAuditVerify,
 		PermESignRead,
@@ -133,10 +152,10 @@ func HasAnyRole(roles []Role, allowed ...Role) bool {
 // PermissionsForRoles возвращает дедуплицированный отсортированный список разрешений для набора ролей.
 func PermissionsForRoles(roles []Role) []Permission {
 	seen := make(map[Permission]struct{})
-	out := make([]Permission, 0, 12)
+	out := make([]Permission, 0, 16)
 	for _, r := range roles {
 		for _, p := range rolePermissions[r] {
-			if _, exists := seen[p]; !exists {
+			if _, ok := seen[p]; !ok {
 				seen[p] = struct{}{}
 				out = append(out, p)
 			}

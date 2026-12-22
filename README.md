@@ -2,7 +2,7 @@
 
 Защищённая отказоустойчивая on-premise Enterprise MES-платформа для фармацевтического производства твёрдых и жидких лекарственных форм. Платформа проектируется и разрабатывается в соответствии с требованиями GMP РФ и ЕАЭС, FDA 21 CFR Part 11, GAMP 5 и принципами целостности данных ALCOA+.
 
-> Текущий этап: **Этап 2 — базовые производственные модули первой очереди** (Оборудование и помещения ISA-95 с CHT/DHT, Hard-Gated Line Clearance и Calibration OOT; Рецептуры MBR ISA-88 с Potency Compensation; Движение сырья, статусы качества QA, FEFO и Genealogy; SQL-миграция `000003`, HTTP API, разделы `web/mes-ui` и автотесты GAMP 5 `OQ-01`–`OQ-15`).
+> Текущий этап: **Этап 3 — взвешивание и дозирование (Weigh & Dispense), исполнение электронного маршрутного листа (eBR Execution), отклонения/RBE и интеграция с `device-gateway`** (SQL-миграция `000004`, драйверы MT-SICS/SBI и ZPL в `device-gateway`, модули `weighdispense` и `ebr`, маршруты HTTP API, разделы `WeighDispensePanel` и `EBRPanel` в `web/mes-ui`, автотесты GAMP 5 `OQ-01`–`OQ-20`).
 
 ## Ключевые характеристики
 
@@ -40,6 +40,19 @@
 | `GET/POST /api/v1/inventory/lots`, `POST /api/v1/inventory/lots/{id}/quality-status` | `inventory:read` / `inventory:operate` / `inventory:quality` (QA) | Партии сырья, CoA и перевод статуса качества ролью QA |
 | `GET/POST /api/v1/inventory/hus`, `POST /api/v1/inventory/fefo-allocate` | `inventory:read` / `inventory:operate` | Тарные места (HU / GS1 SSCC) и автоматический подбор по FEFO |
 | `GET/POST /api/v1/inventory/movements`, `GET /api/v1/inventory/genealogy` | `inventory:read` / `inventory:operate` | Неизменяемый журнал движений сырья и полная прослеживаемость (Genealogy) |
+
+## Реализованные API Этапа 3 (`mes-core` и `device-gateway`)
+
+| Метод и маршрут | Доступ | Назначение |
+|---|---|---|
+| `POST /api/v1/weigh-dispense/dispense`, `GET /api/v1/weigh-dispense/records` | `weighdispense:execute` / `batch:read` | Fail-Closed взвешивание по MT-SICS/SBI, Potency Compensation, FEFO, правило «четырёх глаз», списание в Genealogy и печать ZPL |
+| `GET/POST /api/v1/ebr/batches` | `batch:read` / `batch:execute` | Создание производственной серии строго из утверждённой MBR (`APPROVED`) и просмотр реестра серий |
+| `POST /api/v1/ebr/batches/{id}/start` | `batch:execute` | Запуск серии с Fail-Closed проверкой готовности оборудования (CHT/DHT/поверка) и Hard-Gated Line Clearance |
+| `POST /api/v1/ebr/batches/{id}/steps` | `batch:execute` | Последовательное выполнение шагов eBR, контроль параметров IPC и авторегистрация отклонений при OOS/OOT |
+| `GET /api/v1/ebr/batches/{id}/rbe` | `batch:read` | Сводка Review by Exception (RBE) по шагам, навескам, подписям и отклонениям |
+| `POST /api/v1/ebr/batches/{id}/release` | `batch:release` (QA) | Выпуск или браковка серии исключительно ролью QA с ЭП `RELEASED_BY` и блокировкой при открытых `MAJOR`/`CRITICAL` отклонениях |
+| `GET /api/v1/deviations`, `POST /api/v1/deviations/{id}/resolve` | `deviation:read` / `deviation:resolve` (QA) | Реестр производственных отклонений и закрытие с CAPA-обоснованием и ЭП 21 CFR Part 11 |
+| `POST /api/v1/scales/read`, `POST /api/v1/printers/print` (`device-gateway`) | Внутренний шлюз | Чтение стабильной массы с весов Sartorius SBI / Radwag MT-SICS и защищённая печать этикеток ZPL |
 
 ## Модули первой очереди (MVP)
 
@@ -108,3 +121,4 @@ make run-core                                # MES Core на http://localhost:80
 - [ADR-004 Шлюз оборудования и эмуляторы](docs/architecture/ADR-004-device-gateway-and-simulators.md)
 - [ADR-005 DevSecOps, Air-Gapped и Validation-as-Code](docs/architecture/ADR-005-devsecops-airgapped-validation.md)
 - [Шаблоны валидации GAMP 5](docs/gmp-validation/)
+

@@ -16,24 +16,29 @@ import (
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/auth"
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/config"
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/crypto"
+	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/ebr"
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/equipment"
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/esign"
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/inventory"
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/recipes"
+	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/weighdispense"
 )
 
 const maxJSONBodyBytes = 1 << 20 // 1 MiB
 
 // Dependencies объединяет инициализированные сервисы ядра безопасности и производственных модулей.
 type Dependencies struct {
-	Crypto      crypto.Provider
-	Audit       *audit.Service
-	Verifier    auth.TokenVerifier
-	DevProvider *auth.DevProvider
-	ESign       *esign.Service
-	Equipment   *equipment.Service
-	Recipes     *recipes.Service
-	Inventory   *inventory.Service
+	Crypto        crypto.Provider
+	Audit         *audit.Service
+	Verifier      auth.TokenVerifier
+	DevProvider   *auth.DevProvider
+	ESign         *esign.Service
+	Equipment     *equipment.Service
+	Recipes       *recipes.Service
+	Inventory     *inventory.Service
+	WeighDispense *weighdispense.Service
+	EBR           *ebr.Service
+	SimDevices    *weighdispense.SimulatedDeviceClient
 }
 
 // BuildDependencies инициализирует криптопровайдер, журнал аудита, OIDC/RBAC, электронные подписи
@@ -145,15 +150,49 @@ func BuildDependencies(cfg config.Config) (Dependencies, error) {
 		return Dependencies{}, err
 	}
 
+	var (
+		scaleClient   weighdispense.ScaleClient
+		printerClient weighdispense.LabelPrinterClient
+		simDevices    *weighdispense.SimulatedDeviceClient
+	)
+	if strings.TrimSpace(cfg.DeviceGatewayURL) != "" {
+		gwClient, gwErr := weighdispense.NewHTTPGatewayClient(cfg.DeviceGatewayURL, 5*time.Second)
+		if gwErr != nil {
+			return Dependencies{}, gwErr
+		}
+		scaleClient = gwClient
+		printerClient = gwClient
+	} else if cfg.Env != "prod" {
+		simDevices = weighdispense.NewSimulatedDeviceClient()
+		scaleClient = simDevices
+		printerClient = simDevices
+	} else {
+		fc := weighdispense.FailClosedDeviceClient{}
+		scaleClient = fc
+		printerClient = fc
+	}
+
+	wdSvc, err := weighdispense.NewService(auditSvc, esignSvc, eqSvc, recSvc, invSvc, scaleClient, printerClient)
+	if err != nil {
+		return Dependencies{}, err
+	}
+	ebrSvc, err := ebr.NewService(auditSvc, esignSvc, eqSvc, recSvc, wdSvc)
+	if err != nil {
+		return Dependencies{}, err
+	}
+
 	deps := Dependencies{
-		Crypto:      provider,
-		Audit:       auditSvc,
-		Verifier:    verifier,
-		DevProvider: devProv,
-		ESign:       esignSvc,
-		Equipment:   eqSvc,
-		Recipes:     recSvc,
-		Inventory:   invSvc,
+		Crypto:        provider,
+		Audit:         auditSvc,
+		Verifier:      verifier,
+		DevProvider:   devProv,
+		ESign:         esignSvc,
+		Equipment:     eqSvc,
+		Recipes:       recSvc,
+		Inventory:     invSvc,
+		WeighDispense: wdSvc,
+		EBR:           ebrSvc,
+		SimDevices:    simDevices,
 	}
 
 	// Преднастроенные демонстрационные данные загружаются строго в среде DEV (в PROD — программный запрет).
@@ -329,6 +368,7 @@ func NewRouter(cfg config.Config, logger *slog.Logger, deps Dependencies) http.H
 
 	// Производственные маршруты Этапа 2 (Оборудование, Рецептуры MBR, Сырьё и FEFO).
 	registerStage2Routes(mux, withPerm, deps)
+	registerStage3Routes(mux, withPerm, deps)
 
 	var handler http.Handler = mux
 	handler = requestLog(logger, handler)

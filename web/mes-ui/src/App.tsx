@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Principal } from "./api";
+import EBRPanel from "./EBRPanel";
 import EquipmentPanel from "./EquipmentPanel";
 import InventoryPanel from "./InventoryPanel";
 import RecipesPanel from "./RecipesPanel";
 import SecurityPanel from "./SecurityPanel";
+import WeighDispensePanel from "./WeighDispensePanel";
 
 interface Module {
   id: string;
@@ -16,9 +18,8 @@ const MODULES: Module[] = [
   { id: "equipment", title: "Оборудование и помещения", description: "Иерархия ISA-95, статусы чистоты, таймеры CHT/DHT, Hard-Gated Line Clearance, поверки, eLogbook" },
   { id: "recipes", title: "Рецептуры MBR", description: "Жизненный цикл ISA-88, модульные строительные блоки, компенсация активности АФС (Potency Compensation)" },
   { id: "inventory", title: "Движение сырья", description: "Партии и тарные места (HU), статусы качества QA, автоматический подбор FEFO, прослеживаемость Genealogy" },
-  { id: "wd", title: "Weigh & Dispense", description: "Сканирование GS1, приём стабильного веса, двойная подпись" },
-  { id: "labels", title: "Печать этикеток", description: "Этикетки тарных мест DataMatrix / Code128, печать over TLS" },
-  { id: "reports", title: "Отчёты RBE", description: "Промежуточный отчёт стадии по принципу Review by Exception" },
+  { id: "wd", title: "Weigh & Dispense", description: "Fail-Closed взвешивание по MT-SICS/SBI, Potency Compensation, FEFO, правило «четырёх глаз» и печать ZPL" },
+  { id: "ebr", title: "eBR Execution и RBE", description: "Электронный маршрутный лист (eBR), контроль IPC, автоматические отклонения (Deviations/CAPA), RBE и выпуск серии QA" },
 ];
 
 type Health = "unknown" | "ok" | "down";
@@ -74,8 +75,10 @@ export default function App() {
           <RecipesPanel sessionJwt={sessionJwt} />
         ) : current.id === "inventory" ? (
           <InventoryPanel sessionJwt={sessionJwt} principal={principal} />
+        ) : current.id === "wd" ? (
+          <WeighDispensePanel sessionJwt={sessionJwt} />
         ) : (
-          <p className="note">Модуль запланирован к реализации на последующих этапах дорожной карты MES_Pharma.</p>
+          <EBRPanel sessionJwt={sessionJwt} principal={principal} />
         )}
       </main>
     </div>

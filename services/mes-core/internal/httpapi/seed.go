@@ -5,9 +5,11 @@ import (
 	"time"
 
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/auth"
+	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/ebr"
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/equipment"
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/inventory"
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/recipes"
+	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/weighdispense"
 )
 
 // seedDevData заполняет демонстрационные данные Этапа 2 исключительно для локальной среды DEV.
@@ -136,6 +138,23 @@ func seedDevData(deps Dependencies) error {
 		LotID: lot3.ID, QuantityMg: 30_000_000, StorageZone: "WH-QUARANTINE-Q1",
 	}); err != nil {
 		return err
+	}
+
+	// Демонстрационная серия eBR и преднастроенное показание весов SC-01 для DEV.
+	if deps.SimDevices != nil {
+		deps.SimDevices.SetReading("SC-01", weighdispense.ScaleReading{
+			Stable: true, NetMg: 10_193_057, TareMg: 5000, Unit: "g",
+		})
+	}
+	if deps.EBR != nil {
+		if _, err := deps.EBR.CreateBatchOrder(ctx, op, ebr.CreateBatchRequest{
+			BatchNumber:        "BATCH-2026-DEMO-01",
+			RecipeID:           r1.ID,
+			PrimaryEquipmentID: "SC-01",
+			PlannedSizeMg:      10_000_000,
+		}); err != nil {
+			return err
+		}
 	}
 
 	return nil
