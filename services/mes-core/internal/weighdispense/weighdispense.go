@@ -362,6 +362,7 @@ type Service struct {
 	scales  ScaleClient
 	printer LabelPrinterClient
 	records []DispenseRecord
+	store   Store
 }
 
 // NewService создаёт сервис взвешивания и дозирования.
@@ -646,6 +647,12 @@ func (s *Service) Dispense(ctx context.Context, performer auth.Principal, req Di
 	record.AuditRecordID = auditRec.Seq
 
 	s.mu.Lock()
+	if s.store != nil {
+		if err := s.store.AppendDispenseRecord(ctx, record); err != nil {
+			s.mu.Unlock()
+			return DispenseRecord{}, fmt.Errorf("сохранение записи взвешивания: %w", err)
+		}
+	}
 	s.records = append(s.records, record)
 	s.mu.Unlock()
 

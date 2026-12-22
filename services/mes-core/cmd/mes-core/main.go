@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"flag"
 	"log/slog"
 	"net/http"
 	"os"
@@ -16,19 +17,41 @@ import (
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/httpapi"
 )
 
+func runHealthcheck() int {
+	client := &http.Client{Timeout: 3 * time.Second}
+	resp, err := client.Get("http://127.0.0.1:8080/healthz")
+	if err != nil {
+		return 1
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return 1
+	}
+	return 0
+}
+
 func main() {
+	hc := flag.Bool("healthcheck", false, "выполнить локальную проверку /healthz и завершить процесс")
+	flag.Parse()
+
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	cfg, err := config.Load()
 	if err != nil {
 		logger.Error("некорректная конфигурация", "error", err)
 		os.Exit(1)
 	}
+	if *hc {
+		os.Exit(runHealthcheck())
+	}
 
-	handler, err := httpapi.BuildRouter(cfg, logger)
+	deps, err := httpapi.BuildDependencies(cfg)
 	if err != nil {
 		logger.Error("ошибка инициализации подсистемы безопасности MES Core", "error", err)
 		os.Exit(1)
 	}
+	defer deps.Close()
+
+	handler := httpapi.NewRouter(cfg, logger, deps)
 
 	srv := &http.Server{
 		Addr:              cfg.ListenAddr,
@@ -45,7 +68,7 @@ func main() {
 	defer stop()
 
 	go func() {
-		logger.Info("запуск MES Core", "addr", cfg.ListenAddr, "env", cfg.Env)
+		logger.Info("запуск MES Core", "addr", cfg.ListenAddr, "env", cfg.Env, "db_enabled", deps.PGStore != nil)
 		var serveErr error
 		if cfg.TLSCertFile != "" && cfg.TLSKeyFile != "" {
 			serveErr = srv.ListenAndServeTLS(cfg.TLSCertFile, cfg.TLSKeyFile)

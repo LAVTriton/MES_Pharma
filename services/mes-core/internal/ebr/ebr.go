@@ -269,6 +269,7 @@ type Service struct {
 	devOrder     []string
 	devSeq       int
 	releases     map[string]BatchRelease
+	store        Store
 }
 
 // NewService создаёт сервис исполнения электронного маршрутного листа (eBR).
@@ -373,6 +374,12 @@ func (s *Service) CreateBatchOrder(ctx context.Context, principal auth.Principal
 		s.mu.Unlock()
 		return BatchOrder{}, ErrDuplicateBatchNumber
 	}
+	if s.store != nil {
+		if err := s.store.SaveBatchOrder(ctx, order); err != nil {
+			s.mu.Unlock()
+			return BatchOrder{}, fmt.Errorf("сохранение производственной серии: %w", err)
+		}
+	}
 	s.batches[order.ID] = order
 	s.batchByNum[order.BatchNumber] = order.ID
 	s.batchOrder = append(s.batchOrder, order.ID)
@@ -457,6 +464,12 @@ func (s *Service) StartBatch(ctx context.Context, principal auth.Principal, batc
 	batch.Status = BatchInProgress
 	batch.StartedAt = &now
 	batch.UpdatedAt = now
+	if s.store != nil {
+		if err := s.store.SaveBatchOrder(ctx, batch); err != nil {
+			s.mu.Unlock()
+			return BatchOrder{}, fmt.Errorf("обновление статуса серии: %w", err)
+		}
+	}
 	s.batches[batch.ID] = batch
 	s.mu.Unlock()
 
@@ -628,6 +641,13 @@ func (s *Service) ExecuteStep(ctx context.Context, principal auth.Principal, bat
 			s.mu.Lock()
 			d.AuditRecordID = audDev.Seq
 			s.deviations[d.ID] = d
+			if s.store != nil {
+				_ = s.store.SaveDeviation(ctx, d)
+			}
+			s.mu.Unlock()
+		} else if s.store != nil {
+			s.mu.Lock()
+			_ = s.store.SaveDeviation(ctx, d)
 			s.mu.Unlock()
 		}
 		devIDs = append(devIDs, d.ID)
@@ -672,12 +692,21 @@ func (s *Service) ExecuteStep(ctx context.Context, principal auth.Principal, bat
 	stepRec.AuditRecordID = audStep.Seq
 
 	s.mu.Lock()
+	if s.store != nil {
+		if err := s.store.AppendStepRecord(ctx, stepRec); err != nil {
+			s.mu.Unlock()
+			return StepRecord{}, persistedDevs, fmt.Errorf("сохранение шага eBR: %w", err)
+		}
+	}
 	s.stepsByBatch[batch.ID] = append(s.stepsByBatch[batch.ID], stepRec)
 	if len(s.stepsByBatch[batch.ID]) == len(rec.Blocks) {
 		b := s.batches[batch.ID]
 		b.Status = BatchPendingQARelease
 		b.CompletedAt = &now
 		b.UpdatedAt = now
+		if s.store != nil {
+			_ = s.store.SaveBatchOrder(ctx, b)
+		}
 		s.batches[batch.ID] = b
 	}
 	s.mu.Unlock()
@@ -769,6 +798,12 @@ func (s *Service) ResolveDeviation(ctx context.Context, principal auth.Principal
 	dev.AuditRecordID = audRec.Seq
 
 	s.mu.Lock()
+	if s.store != nil {
+		if err := s.store.SaveDeviation(ctx, dev); err != nil {
+			s.mu.Unlock()
+			return Deviation{}, fmt.Errorf("сохранение закрытого отклонения: %w", err)
+		}
+	}
 	s.deviations[dev.ID] = dev
 	s.mu.Unlock()
 
@@ -971,6 +1006,16 @@ func (s *Service) ReleaseBatch(ctx context.Context, principal auth.Principal, ba
 	b.Status = decision
 	b.ReleasedAt = &now
 	b.UpdatedAt = now
+	if s.store != nil {
+		if err := s.store.SaveBatchOrder(ctx, b); err != nil {
+			s.mu.Unlock()
+			return BatchRelease{}, fmt.Errorf("обновление серии при выпуске: %w", err)
+		}
+		if err := s.store.AppendBatchRelease(ctx, rel); err != nil {
+			s.mu.Unlock()
+			return BatchRelease{}, fmt.Errorf("сохранение решения о выпуске серии: %w", err)
+		}
+	}
 	s.batches[rbe.BatchID] = b
 	s.releases[rbe.BatchID] = rel
 	s.mu.Unlock()

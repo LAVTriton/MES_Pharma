@@ -129,6 +129,7 @@ type Service struct {
 	mu       sync.RWMutex
 	dossiers map[string]BatchDossier
 	order    []string
+	store    Store
 }
 
 // NewService создаёт сервис регламентной отчётности GMP.
@@ -261,7 +262,27 @@ func (s *Service) GenerateBatchDossier(ctx context.Context, principal auth.Princ
 		GeneratedAt:      time.Now().UTC(),
 	}
 
+	payloadRaw, mErr := json.Marshal(dossier.Payload)
 	s.mu.Lock()
+	if s.store != nil && mErr == nil {
+		if err := s.store.AppendGMPReport(ctx, GMPReportRecord{
+			ID:               dossier.ID,
+			ReportType:       dossier.ReportType,
+			BatchID:          dossier.BatchID,
+			BatchNumber:      dossier.BatchNumber,
+			PayloadJSON:      payloadRaw,
+			PayloadSHA256:    dossier.PayloadSHA256,
+			SignatureB64:     dossier.SignatureB64,
+			CryptoAlgorithm:  dossier.CryptoAlgorithm,
+			CryptoKeyVersion: dossier.CryptoKeyVersion,
+			GeneratedBy:      dossier.GeneratedBy,
+			AuditRecordID:    dossier.AuditRecordID,
+			GeneratedAt:      dossier.GeneratedAt,
+		}); err != nil {
+			s.mu.Unlock()
+			return BatchDossier{}, fmt.Errorf("сохранение досье серии в gmp_reports: %w", err)
+		}
+	}
 	s.dossiers[id] = dossier
 	s.order = append(s.order, id)
 	s.mu.Unlock()

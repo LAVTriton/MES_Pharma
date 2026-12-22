@@ -5,11 +5,14 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/LAVTriton/MES_Pharma/services/device-simulators/internal/printersim"
 	"github.com/LAVTriton/MES_Pharma/services/device-simulators/internal/scalesim"
@@ -37,6 +40,16 @@ func getenv(k, d string) string {
 }
 
 func main() {
+	hc := flag.Bool("healthcheck", false, "проверка доступности эмулятора весов")
+	flag.Parse()
+	if *hc {
+		conn, err := net.DialTimeout("tcp", "127.0.0.1:4001", 2*time.Second)
+		if err != nil {
+			os.Exit(1)
+		}
+		_ = conn.Close()
+		os.Exit(0)
+	}
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	env := os.Getenv("MES_ENV")
 	if err := CheckEnvironment(env); err != nil {

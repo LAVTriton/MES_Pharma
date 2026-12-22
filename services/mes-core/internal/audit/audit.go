@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"strings"
 	"time"
 
@@ -214,7 +215,10 @@ func (s *Service) RecordEvent(ctx context.Context, in EventInput) (AuditRecord, 
 	if terminalID == "" {
 		terminalID = "server"
 	}
-	clientIP := in.ClientIP
+	clientIP := strings.TrimSpace(in.ClientIP)
+	if host, _, err := net.SplitHostPort(clientIP); err == nil {
+		clientIP = host
+	}
 	if clientIP == "" {
 		clientIP = "127.0.0.1"
 	}

@@ -210,6 +210,7 @@ type Service struct {
 	equipment  map[string]Equipment
 	clearances []LineClearance
 	logbook    []LogEntry
+	store      Store
 }
 
 // NewService создаёт сервис управления производственным оборудованием и помещениями.
@@ -306,8 +307,13 @@ func (s *Service) CreateRoom(ctx context.Context, principal auth.Principal, req 
 		return Room{}, err
 	}
 
+	if s.store != nil {
+		if err := s.store.SaveRoom(ctx, room); err != nil {
+			return Room{}, fmt.Errorf("сохранение помещения: %w", err)
+		}
+	}
 	s.rooms[room.ID] = room
-	s.appendLogLocked(LogEntry{
+	s.appendLogLocked(ctx, LogEntry{
 		OccurredAt:    now,
 		TargetType:    "ROOM",
 		TargetID:      room.ID,
@@ -405,8 +411,13 @@ func (s *Service) CreateEquipment(ctx context.Context, principal auth.Principal,
 		return Equipment{}, err
 	}
 
+	if s.store != nil {
+		if err := s.store.SaveEquipment(ctx, eq); err != nil {
+			return Equipment{}, fmt.Errorf("сохранение оборудования: %w", err)
+		}
+	}
 	s.equipment[eq.ID] = eq
-	s.appendLogLocked(LogEntry{
+	s.appendLogLocked(ctx, LogEntry{
 		OccurredAt:    now,
 		TargetType:    "EQUIPMENT",
 		TargetID:      eq.ID,
@@ -501,8 +512,13 @@ func (s *Service) ChangeStatus(ctx context.Context, principal auth.Principal, eq
 		return Equipment{}, err
 	}
 
+	if s.store != nil {
+		if err := s.store.SaveEquipment(ctx, eq); err != nil {
+			return Equipment{}, fmt.Errorf("обновление статуса оборудования: %w", err)
+		}
+	}
 	s.equipment[eq.ID] = eq
-	s.appendLogLocked(LogEntry{
+	s.appendLogLocked(ctx, LogEntry{
 		OccurredAt:    now,
 		TargetType:    "EQUIPMENT",
 		TargetID:      eq.ID,
@@ -550,7 +566,7 @@ func (s *Service) RecordBatchUsage(ctx context.Context, principal auth.Principal
 	if err != nil {
 		return LogEntry{}, err
 	}
-	entry := s.appendLogLocked(LogEntry{
+	entry := s.appendLogLocked(ctx, LogEntry{
 		OccurredAt:    now,
 		TargetType:    "EQUIPMENT",
 		TargetID:      eq.ID,
@@ -668,11 +684,22 @@ func (s *Service) RecordLineClearance(ctx context.Context, principal auth.Princi
 	eq.UpdatedAt = now
 	room.ClearedForBatch = batchNumber
 	room.UpdatedAt = now
+	if s.store != nil {
+		if err := s.store.SaveEquipment(ctx, eq); err != nil {
+			return LineClearance{}, fmt.Errorf("обновление оборудования при Line Clearance: %w", err)
+		}
+		if err := s.store.SaveRoom(ctx, room); err != nil {
+			return LineClearance{}, fmt.Errorf("обновление помещения при Line Clearance: %w", err)
+		}
+		if err := s.store.SaveLineClearance(ctx, lc); err != nil {
+			return LineClearance{}, fmt.Errorf("сохранение Line Clearance: %w", err)
+		}
+	}
 	s.equipment[eq.ID] = eq
 	s.rooms[room.ID] = room
 	s.clearances = append(s.clearances, lc)
 
-	s.appendLogLocked(LogEntry{
+	s.appendLogLocked(ctx, LogEntry{
 		OccurredAt:  now,
 		TargetType:  "EQUIPMENT",
 		TargetID:    eq.ID,
@@ -828,6 +855,11 @@ func (s *Service) ReportCalibrationOOT(ctx context.Context, principal auth.Princ
 	eq.Status = StatusOutOfService
 	eq.ClearedForBatch = ""
 	eq.UpdatedAt = now
+	if s.store != nil {
+		if err := s.store.SaveEquipment(ctx, eq); err != nil {
+			return OOTReport{}, fmt.Errorf("сохранение оборудования OOT: %w", err)
+		}
+	}
 	s.equipment[eq.ID] = eq
 
 	auditRec, err := s.auditSvc.RecordEvent(ctx, audit.EventInput{
@@ -853,7 +885,7 @@ func (s *Service) ReportCalibrationOOT(ctx context.Context, principal auth.Princ
 		return OOTReport{}, err
 	}
 
-	s.appendLogLocked(LogEntry{
+	s.appendLogLocked(ctx, LogEntry{
 		OccurredAt: now,
 		TargetType: "EQUIPMENT",
 		TargetID:   eq.ID,
@@ -895,8 +927,15 @@ func (s *Service) ListLogbook(_ context.Context, targetID string) []LogEntry {
 	return out
 }
 
-func (s *Service) appendLogLocked(entry LogEntry) LogEntry {
-	entry.Seq = int64(len(s.logbook)) + 1
+func (s *Service) appendLogLocked(ctx context.Context, entry LogEntry) LogEntry {
+	if s.store != nil {
+		if seq, err := s.store.AppendLogEntry(ctx, entry); err == nil && seq > 0 {
+			entry.Seq = seq
+		}
+	}
+	if entry.Seq == 0 {
+		entry.Seq = int64(len(s.logbook)) + 1
+	}
 	s.logbook = append(s.logbook, entry)
 	return entry
 }

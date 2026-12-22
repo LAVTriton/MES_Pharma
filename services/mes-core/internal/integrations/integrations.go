@@ -239,6 +239,7 @@ type Service struct {
 
 	mu     sync.RWMutex
 	events []IntegrationEvent
+	store  Store
 }
 
 // NewService создаёт сервис интеграций с проверкой PROD-ограничений.
@@ -339,9 +340,7 @@ func (s *Service) ListEvents(system string) []IntegrationEvent {
 }
 
 func (s *Service) record(ctx context.Context, p auth.Principal, dir, sys, op, idem, corr, status, summary, errMsg string) {
-	s.mu.Lock()
-	s.events = append(s.events, IntegrationEvent{
-		ID:             int64(len(s.events) + 1),
+	ev := IntegrationEvent{
 		Direction:      dir,
 		System:         sys,
 		Operation:      op,
@@ -352,7 +351,17 @@ func (s *Service) record(ctx context.Context, p auth.Principal, dir, sys, op, id
 		ErrorMessage:   errMsg,
 		ActorLogin:     p.Login,
 		CreatedAt:      time.Now().UTC(),
-	})
+	}
+	s.mu.Lock()
+	if s.store != nil {
+		if id, err := s.store.AppendIntegrationEvent(ctx, ev); err == nil && id > 0 {
+			ev.ID = id
+		}
+	}
+	if ev.ID == 0 {
+		ev.ID = int64(len(s.events) + 1)
+	}
+	s.events = append(s.events, ev)
 	s.mu.Unlock()
 
 	_, _ = s.audit.RecordEvent(ctx, audit.EventInput{
@@ -546,6 +555,14 @@ func (s *Service) OrderSerializationCodes(ctx context.Context, p auth.Principal,
 	if err != nil {
 		s.record(ctx, p, "OUTBOUND", "SERIALIZATION", "order_codes", req.IdempotencyKey, req.CorrelationID, "FAILED", req.BatchNumber, err.Error())
 		return OrderCodesResult{}, err
+	}
+	s.mu.RLock()
+	st := s.store
+	s.mu.RUnlock()
+	if st != nil {
+		for _, c := range res.Codes {
+			_ = st.SaveSerializationCode(ctx, c)
+		}
 	}
 	s.record(ctx, p, "OUTBOUND", "SERIALIZATION", "order_codes", req.IdempotencyKey, req.CorrelationID, "COMPLETED", fmt.Sprintf("%s (%d кодов)", res.OrderID, len(res.Codes)), "")
 	return res, nil

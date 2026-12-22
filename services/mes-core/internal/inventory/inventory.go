@@ -213,6 +213,7 @@ type Service struct {
 	lots      map[string]MaterialLot
 	hus       map[string]HandlingUnit
 	movements []Movement
+	store     Store
 }
 
 // NewService создаёт сервис управления движением сырья и статусами качества.
@@ -325,6 +326,11 @@ func (s *Service) CreateLot(ctx context.Context, principal auth.Principal, req C
 		return MaterialLot{}, err
 	}
 
+	if s.store != nil {
+		if err := s.store.SaveLot(ctx, lot); err != nil {
+			return MaterialLot{}, fmt.Errorf("сохранение партии сырья: %w", err)
+		}
+	}
 	s.lots[lot.ID] = lot
 	return lot, nil
 }
@@ -424,6 +430,11 @@ func (s *Service) ChangeQualityStatus(ctx context.Context, principal auth.Princi
 		return MaterialLot{}, err
 	}
 
+	if s.store != nil {
+		if err := s.store.SaveLot(ctx, lot); err != nil {
+			return MaterialLot{}, fmt.Errorf("обновление статуса партии сырья: %w", err)
+		}
+	}
 	s.lots[lot.ID] = lot
 	return lot, nil
 }
@@ -486,8 +497,13 @@ func (s *Service) CreateHU(ctx context.Context, principal auth.Principal, req Cr
 		return HandlingUnit{}, err
 	}
 
+	if s.store != nil {
+		if err := s.store.SaveHU(ctx, hu); err != nil {
+			return HandlingUnit{}, fmt.Errorf("сохранение тарного места HU: %w", err)
+		}
+	}
 	s.hus[hu.ID] = hu
-	s.appendMovementLocked(Movement{
+	s.appendMovementLocked(ctx, Movement{
 		OccurredAt:     now,
 		Type:           MoveReceipt,
 		HUID:           hu.ID,
@@ -685,8 +701,13 @@ func (s *Service) RecordMovement(ctx context.Context, principal auth.Principal, 
 		return Movement{}, err
 	}
 
+	if s.store != nil {
+		if err := s.store.SaveHU(ctx, hu); err != nil {
+			return Movement{}, fmt.Errorf("обновление остатка HU: %w", err)
+		}
+	}
 	s.hus[hu.ID] = hu
-	mv := s.appendMovementLocked(Movement{
+	mv := s.appendMovementLocked(ctx, Movement{
 		OccurredAt:     now,
 		Type:           req.Type,
 		HUID:           hu.ID,
@@ -769,8 +790,15 @@ func (s *Service) GetGenealogy(ctx context.Context, batchNumber, lotID, huID str
 	}, nil
 }
 
-func (s *Service) appendMovementLocked(mv Movement) Movement {
-	mv.Seq = int64(len(s.movements)) + 1
+func (s *Service) appendMovementLocked(ctx context.Context, mv Movement) Movement {
+	if s.store != nil {
+		if seq, err := s.store.AppendMovement(ctx, mv); err == nil && seq > 0 {
+			mv.Seq = seq
+		}
+	}
+	if mv.Seq == 0 {
+		mv.Seq = int64(len(s.movements)) + 1
+	}
 	s.movements = append(s.movements, mv)
 	return mv
 }

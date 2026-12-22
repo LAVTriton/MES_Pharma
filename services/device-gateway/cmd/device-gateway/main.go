@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"log/slog"
 	"net/http"
 	"os"
@@ -36,6 +37,17 @@ func validateGatewayEnv() error {
 }
 
 func main() {
+	hc := flag.Bool("healthcheck", false, "проверка /healthz шлюза")
+	flag.Parse()
+	if *hc {
+		c := &http.Client{Timeout: 3 * time.Second}
+		resp, err := c.Get("http://127.0.0.1:8091/healthz")
+		if err != nil || resp.StatusCode != http.StatusOK {
+			os.Exit(1)
+		}
+		_ = resp.Body.Close()
+		os.Exit(0)
+	}
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	if err := validateGatewayEnv(); err != nil {
 		logger.Error("нарушение политики изоляции шлюза оборудования", "error", err)

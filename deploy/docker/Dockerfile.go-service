@@ -1,11 +1,11 @@
-# Многостадийная сборка Go-сервиса. ARG SERVICE — каталог сервиса относительно корня сборки.
+# Многостадийная сборка Go-сервиса. ARG CMD_PATH — путь к пакету main.
 # В закрытом контуре базовые образы и модули берутся только из внутреннего реестра (ARG-переопределение).
 ARG GO_BASE=golang:1.27.5-bookworm
 ARG RUNTIME_BASE=gcr.io/distroless/static-debian12:nonroot
 FROM ${GO_BASE} AS build
 ARG CMD_PATH
 WORKDIR /src
-COPY go.mod ./
+COPY go.mod go.sum* ./
 RUN go mod download
 COPY . .
 ENV CGO_ENABLED=0
@@ -14,4 +14,5 @@ RUN go build -trimpath -ldflags="-s -w" -o /out/service ${CMD_PATH}
 FROM ${RUNTIME_BASE}
 COPY --from=build /out/service /service
 USER nonroot
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 CMD ["/service", "-healthcheck"]
 ENTRYPOINT ["/service"]

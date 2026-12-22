@@ -2,6 +2,7 @@
 package httpapi
 
 import (
+	"context"
 	"crypto/ed25519"
 	"encoding/json"
 	"errors"
@@ -23,6 +24,7 @@ import (
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/inventory"
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/recipes"
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/reports"
+	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/storage/postgres"
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/weighdispense"
 )
 
@@ -43,6 +45,14 @@ type Dependencies struct {
 	SimDevices    *weighdispense.SimulatedDeviceClient
 	Integrations  *integrations.Service
 	Reports       *reports.Service
+	PGStore       *postgres.Store
+}
+
+// Close освобождает ресурсы внешних подключений (включая пул PostgreSQL).
+func (d Dependencies) Close() {
+	if d.PGStore != nil {
+		d.PGStore.Close()
+	}
 }
 
 // BuildDependencies инициализирует криптопровайдер, журнал аудита, OIDC/RBAC, электронные подписи
@@ -104,7 +114,19 @@ func BuildDependencies(cfg config.Config) (Dependencies, error) {
 		return Dependencies{}, fmt.Errorf("неизвестный криптопровайдер: %q", cfg.CryptoProvider)
 	}
 
-	var anchor audit.AnchorSink = audit.NoopAnchorSink{}
+	var (
+		pgStore   *postgres.Store
+		auditRepo audit.Repository = audit.NewMemoryRepository()
+		anchor    audit.AnchorSink = audit.NoopAnchorSink{}
+	)
+	if strings.TrimSpace(cfg.DatabaseURL) != "" {
+		pgStore, err = postgres.Connect(context.Background(), cfg.DatabaseURL)
+		if err != nil {
+			return Dependencies{}, fmt.Errorf("подключение к PostgreSQL: %w", err)
+		}
+		auditRepo = pgStore.AuditRepository()
+		anchor = pgStore.AnchorSink()
+	}
 	if strings.TrimSpace(cfg.SyslogAddr) != "" {
 		anchor = audit.SyslogAnchorSink{
 			Address:  cfg.SyslogAddr,
@@ -114,7 +136,7 @@ func BuildDependencies(cfg config.Config) (Dependencies, error) {
 		}
 	}
 
-	auditSvc, err := audit.NewService(audit.NewMemoryRepository(), provider, anchor)
+	auditSvc, err := audit.NewService(auditRepo, provider, anchor)
 	if err != nil {
 		return Dependencies{}, err
 	}
@@ -197,6 +219,67 @@ func BuildDependencies(cfg config.Config) (Dependencies, error) {
 		return Dependencies{}, err
 	}
 
+	if pgStore != nil {
+		hydrateCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if sigs, hErr := pgStore.LoadSignatures(hydrateCtx); hErr != nil {
+			pgStore.Close()
+			return Dependencies{}, fmt.Errorf("гидратация электронных подписей: %w", hErr)
+		} else {
+			esignSvc.Hydrate(sigs)
+		}
+		if rooms, eqs, lcs, logs, hErr := pgStore.LoadEquipmentState(hydrateCtx); hErr != nil {
+			pgStore.Close()
+			return Dependencies{}, fmt.Errorf("гидратация оборудования: %w", hErr)
+		} else {
+			eqSvc.Hydrate(rooms, eqs, lcs, logs)
+		}
+		if recs, hErr := pgStore.LoadRecipes(hydrateCtx); hErr != nil {
+			pgStore.Close()
+			return Dependencies{}, fmt.Errorf("гидратация рецептур MBR: %w", hErr)
+		} else {
+			recSvc.Hydrate(recs)
+		}
+		if lots, hus, mvs, hErr := pgStore.LoadInventoryState(hydrateCtx); hErr != nil {
+			pgStore.Close()
+			return Dependencies{}, fmt.Errorf("гидратация склада: %w", hErr)
+		} else {
+			invSvc.Hydrate(lots, hus, mvs)
+		}
+		if disps, hErr := pgStore.LoadDispenseRecords(hydrateCtx); hErr != nil {
+			pgStore.Close()
+			return Dependencies{}, fmt.Errorf("гидратация взвешиваний: %w", hErr)
+		} else {
+			wdSvc.Hydrate(disps)
+		}
+		if batches, steps, devs, rels, hErr := pgStore.LoadEBRState(hydrateCtx, recSvc); hErr != nil {
+			pgStore.Close()
+			return Dependencies{}, fmt.Errorf("гидратация eBR: %w", hErr)
+		} else {
+			ebrSvc.Hydrate(batches, steps, devs, rels)
+		}
+		if evs, hErr := pgStore.LoadIntegrationEvents(hydrateCtx); hErr != nil {
+			pgStore.Close()
+			return Dependencies{}, fmt.Errorf("гидратация журнала интеграций: %w", hErr)
+		} else {
+			intSvc.Hydrate(evs)
+		}
+		if dossiers, hErr := pgStore.LoadBatchDossiers(hydrateCtx); hErr != nil {
+			pgStore.Close()
+			return Dependencies{}, fmt.Errorf("гидратация архива отчётов GMP: %w", hErr)
+		} else {
+			repSvc.Hydrate(dossiers)
+		}
+		esignSvc.SetStore(pgStore)
+		eqSvc.SetStore(pgStore)
+		recSvc.SetStore(pgStore)
+		invSvc.SetStore(pgStore)
+		wdSvc.SetStore(pgStore)
+		ebrSvc.SetStore(pgStore)
+		intSvc.SetStore(pgStore)
+		repSvc.SetStore(pgStore)
+	}
+
 	deps := Dependencies{
 		Crypto:        provider,
 		Audit:         auditSvc,
@@ -211,6 +294,7 @@ func BuildDependencies(cfg config.Config) (Dependencies, error) {
 		SimDevices:    simDevices,
 		Integrations:  intSvc,
 		Reports:       repSvc,
+		PGStore:       pgStore,
 	}
 
 	// Преднастроенные демонстрационные данные загружаются строго в среде DEV (в PROD — программный запрет).
@@ -236,13 +320,30 @@ func BuildRouter(cfg config.Config, logger *slog.Logger) (http.Handler, error) {
 func NewRouter(cfg config.Config, logger *slog.Logger, deps Dependencies) http.Handler {
 	mux := http.NewServeMux()
 
-	healthHandler := func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	healthHandler := func(w http.ResponseWriter, r *http.Request) {
+		dbState := "in-memory"
+		if deps.PGStore != nil {
+			if err := deps.PGStore.Ping(r.Context()); err != nil {
+				writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "degraded", "db": "unreachable"})
+				return
+			}
+			dbState = "connected"
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "db": dbState})
 	}
-	readyHandler := func(w http.ResponseWriter, _ *http.Request) {
+	readyHandler := func(w http.ResponseWriter, r *http.Request) {
+		dbState := "in-memory"
+		if deps.PGStore != nil {
+			if err := deps.PGStore.Ping(r.Context()); err != nil {
+				writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "not_ready", "db": "unreachable"})
+				return
+			}
+			dbState = "connected"
+		}
 		writeJSON(w, http.StatusOK, map[string]string{
 			"status":          "ready",
 			"env":             cfg.Env,
+			"db":              dbState,
 			"crypto_provider": deps.Crypto.ProviderID(),
 			"key_version":     deps.Crypto.KeyVersion(),
 		})

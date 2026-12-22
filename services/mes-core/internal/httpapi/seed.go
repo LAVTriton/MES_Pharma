@@ -16,6 +16,9 @@ import (
 // Вызов этой функции в среде PROD программно исключён в BuildDependencies.
 func seedDevData(deps Dependencies) error {
 	ctx := context.Background()
+	if len(deps.Equipment.ListRooms(ctx)) > 0 {
+		return nil
+	}
 	now := time.Now().UTC()
 
 	metro := auth.Principal{

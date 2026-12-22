@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"log/slog"
 	"net/http"
 	"os"
@@ -16,6 +17,17 @@ import (
 )
 
 func main() {
+	hc := flag.Bool("healthcheck", false, "проверка /healthz интеграционного шлюза")
+	flag.Parse()
+	if *hc {
+		c := &http.Client{Timeout: 3 * time.Second}
+		resp, err := c.Get("http://127.0.0.1:8092/healthz")
+		if err != nil || resp.StatusCode != http.StatusOK {
+			os.Exit(1)
+		}
+		_ = resp.Body.Close()
+		os.Exit(0)
+	}
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	if os.Getenv("MES_DATABASE_URL") != "" {
 		logger.Error("Integration Hub не должен иметь доступа к БД ядра: удалите MES_DATABASE_URL из конфигурации")

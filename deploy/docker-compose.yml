@@ -1,0 +1,173 @@
+# Полный автономный стенд MES_Pharma (Этап 5):
+# PostgreSQL 16 (роль mes_app), эмуляторы производственного оборудования,
+# Device Gateway (изолирован от БД), Integration Hub (симуляторы ERP/LIMS/МДЛП),
+# MES Core и клиентский интерфейс web/mes-ui.
+# Перед запуском скопируйте deploy/.env.example в deploy/.env и задайте локальные значения.
+name: mes-pharma
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-mes_dev}
+      POSTGRES_USER: ${POSTGRES_USER:-mes_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в deploy/.env}
+      MES_APP_PASSWORD: ${MES_APP_PASSWORD:?Задайте MES_APP_PASSWORD в deploy/.env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../services/mes-core/migrations/000001_init_audit_and_core.sql:/docker-entrypoint-initdb.d/01_init_audit_and_core.sql:ro
+      - ../services/mes-core/migrations/000002_security_and_esignatures.sql:/docker-entrypoint-initdb.d/02_security_and_esignatures.sql:ro
+      - ../services/mes-core/migrations/000003_equipment_recipes_inventory.sql:/docker-entrypoint-initdb.d/03_equipment_recipes_inventory.sql:ro
+      - ../services/mes-core/migrations/000004_ebr_weigh_dispense.sql:/docker-entrypoint-initdb.d/04_ebr_weigh_dispense.sql:ro
+      - ../services/mes-core/migrations/000005_integrations_and_reports.sql:/docker-entrypoint-initdb.d/05_integrations_and_reports.sql:ro
+      - ./postgres/000006_configure_mes_app.sh:/docker-entrypoint-initdb.d/06_configure_mes_app.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mes_admin} -d ${POSTGRES_DB:-mes_dev}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - mes-net
+    restart: unless-stopped
+
+  device-simulators:
+    build:
+      context: ../services/device-simulators
+      dockerfile: ../../deploy/docker/Dockerfile.go-service
+      args:
+        CMD_PATH: ./cmd/simulators
+    environment:
+      MES_ENV: dev
+      SIM_SCALE_ADDR: ":4001"
+      SIM_SCALE_VENDOR: ${SIM_SCALE_VENDOR:-sartorius}
+      SIM_PRINTER_ADDR: ":9143"
+      SIM_SCANNER_ADDR: ":4101"
+      SIM_PRINT_JOBS_DIR: /tmp/print-jobs
+    tmpfs:
+      - /tmp/print-jobs:mode=1777,size=64m
+    healthcheck:
+      test: ["CMD", "/service", "-healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - mes-net
+    restart: unless-stopped
+
+  device-gateway:
+    build:
+      context: ../services/device-gateway
+      dockerfile: ../../deploy/docker/Dockerfile.go-service
+      args:
+        CMD_PATH: ./cmd/device-gateway
+    environment:
+      MES_ENV: dev
+      GW_HEALTH_ADDR: ":8091"
+      GW_SCALE_ID: SC-01
+      GW_SCALE_ADDR: device-simulators:4001
+      GW_SCALE_VENDOR: ${SIM_SCALE_VENDOR:-sartorius}
+      GW_PRINTER_ID: PR-01
+      GW_PRINTER_ADDR: device-simulators:9143
+      GW_ALLOW_PLAINTEXT_PRINTER: "true"
+    depends_on:
+      device-simulators:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/service", "-healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - mes-net
+    restart: unless-stopped
+
+  integration-hub:
+    build:
+      context: ../services/integration-hub
+      dockerfile: ../../deploy/docker/Dockerfile.go-service
+      args:
+        CMD_PATH: ./cmd/integration-hub
+    environment:
+      MES_ENV: dev
+      MES_INTEGRATION_MODE: SIMULATOR
+      HUB_LISTEN_ADDR: ":8092"
+    healthcheck:
+      test: ["CMD", "/service", "-healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - mes-net
+    restart: unless-stopped
+
+  mes-core:
+    build:
+      context: ../services/mes-core
+      dockerfile: ../../deploy/docker/Dockerfile.go-service
+      args:
+        CMD_PATH: ./cmd/mes-core
+    environment:
+      MES_ENV: dev
+      MES_LISTEN_ADDR: ":8080"
+      MES_DATABASE_URL: "postgres://mes_app:${MES_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-mes_dev}?sslmode=disable"
+      MES_DEVICE_GATEWAY_URL: "http://device-gateway:8091"
+      MES_INTEGRATION_HUB_URL: "http://integration-hub:8092"
+      MES_INTEGRATION_MODE: LIVE
+      MES_CRYPTO_PROVIDER: ed25519
+      MES_CRYPTO_KEY_VERSION: "dev-v1"
+      MES_CRYPTO_ED25519_KEY_B64: "${MES_CRYPTO_ED25519_KEY_B64}"
+      MES_CORS_ALLOWED_ORIGIN: "http://localhost:${MES_UI_PORT:-8088}"
+    ports:
+      - "127.0.0.1:${MES_CORE_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      device-gateway:
+        condition: service_healthy
+      integration-hub:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/service", "-healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - mes-net
+    restart: unless-stopped
+
+  mes-ui:
+    build:
+      context: ../web/mes-ui
+      dockerfile: ../../deploy/docker/Dockerfile.mes-ui
+    ports:
+      - "127.0.0.1:${MES_UI_PORT:-8088}:8080"
+    depends_on:
+      mes-core:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - mes-net
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+
+networks:
+  mes-net:
+    driver: bridge

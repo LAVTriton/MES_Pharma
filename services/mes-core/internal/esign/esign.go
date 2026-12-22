@@ -108,6 +108,7 @@ type Service struct {
 	mu      sync.RWMutex
 	records []SignatureRecord
 	byID    map[string]SignatureRecord
+	store   Store
 }
 
 // NewService создаёт сервис электронных подписей 21 CFR Part 11.
@@ -314,6 +315,12 @@ func (s *Service) persistSignature(
 	rec.AuditRecordID = auditRec.Seq
 
 	s.mu.Lock()
+	if s.store != nil {
+		if err := s.store.SaveSignature(ctx, rec); err != nil {
+			s.mu.Unlock()
+			return SignatureRecord{}, fmt.Errorf("сохранение электронной подписи: %w", err)
+		}
+	}
 	s.records = append(s.records, rec)
 	s.byID[rec.ID] = rec
 	s.mu.Unlock()

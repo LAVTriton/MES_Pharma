@@ -226,6 +226,7 @@ type Service struct {
 
 	mu      sync.RWMutex
 	recipes map[string]MasterRecipe
+	store   Store
 }
 
 // NewService создаёт сервис управления рецептурами MBR.
@@ -305,6 +306,11 @@ func (s *Service) Create(ctx context.Context, principal auth.Principal, req Crea
 		return MasterRecipe{}, err
 	}
 
+	if s.store != nil {
+		if err := s.store.SaveRecipe(ctx, rec); err != nil {
+			return MasterRecipe{}, fmt.Errorf("сохранение рецептуры MBR: %w", err)
+		}
+	}
 	s.recipes[rec.ID] = rec
 	return rec, nil
 }
@@ -353,6 +359,11 @@ func (s *Service) UpdateDraft(ctx context.Context, principal auth.Principal, id 
 		return MasterRecipe{}, err
 	}
 
+	if s.store != nil {
+		if err := s.store.SaveRecipe(ctx, rec); err != nil {
+			return MasterRecipe{}, fmt.Errorf("обновление рецептуры MBR: %w", err)
+		}
+	}
 	s.recipes[rec.ID] = rec
 	return rec, nil
 }
@@ -397,6 +408,11 @@ func (s *Service) SubmitForReview(ctx context.Context, principal auth.Principal,
 		return MasterRecipe{}, err
 	}
 
+	if s.store != nil {
+		if err := s.store.SaveRecipe(ctx, rec); err != nil {
+			return MasterRecipe{}, fmt.Errorf("сохранение статуса рецептуры MBR: %w", err)
+		}
+	}
 	s.recipes[rec.ID] = rec
 	return rec, nil
 }
@@ -445,6 +461,11 @@ func (s *Service) Approve(ctx context.Context, principal auth.Principal, id stri
 			prevOld := other
 			other.Status = StatusSuperseded
 			other.UpdatedAt = now
+			if s.store != nil {
+				if err := s.store.SaveRecipe(ctx, other); err != nil {
+					return MasterRecipe{}, fmt.Errorf("обновление предыдущей версии MBR: %w", err)
+				}
+			}
 			s.recipes[otherID] = other
 			_, _ = s.auditSvc.RecordEvent(ctx, audit.EventInput{
 				OccurredAt: now,
@@ -487,6 +508,11 @@ func (s *Service) Approve(ctx context.Context, principal auth.Principal, id stri
 		return MasterRecipe{}, err
 	}
 
+	if s.store != nil {
+		if err := s.store.SaveRecipe(ctx, rec); err != nil {
+			return MasterRecipe{}, fmt.Errorf("сохранение утверждённой рецептуры MBR: %w", err)
+		}
+	}
 	s.recipes[rec.ID] = rec
 	return rec, nil
 }

@@ -136,3 +136,17 @@ make run-core                                # MES Core на http://localhost:80
 | `MES_ERP_BASE_URL` / `MES_ERP_AUTH_HEADER_VALUE` | Промышленный шлюз ERP / SAP EWM | не задан | URL и учётные данные из защищённого хранилища |
 | `MES_LIMS_BASE_URL` / `MES_LIMS_AUTH_HEADER_VALUE` | Промышленный шлюз LIMS | не задан | URL и учётные данные из защищённого хранилища |
 | `MES_SERIALIZATION_BASE_URL` / `MES_SERIALIZATION_API_KEY` | Промышленный шлюз «Честный ЗНАК» / МДЛП | не задан | URL и ключ API из защищённого хранилища |
+
+## Автономный стенд Docker Compose и квалификация PQ (Этап 5)
+
+Полный 6-контейнерный стенд (`postgres:16-alpine`, `device-simulators`, `device-gateway`, `integration-hub`, `mes-core`, `mes-ui`) описан в `deploy/docker-compose.yml`.
+
+```bash
+cp deploy/.env.example deploy/.env
+# Задайте локальные пароли и постоянный ключ Ed25519 (MES_CRYPTO_ED25519_KEY_B64) в deploy/.env
+cd deploy && docker compose up -d --build
+```
+
+- Веб-интерфейс MES UI (с проксированием `/api/` и `/healthz`): `http://localhost:8088`
+- Прямой HTTP API ядра `mes-core`: `http://localhost:8080`
+- Эксплуатационная квалификация (`PQ-01`–`PQ-05`): `MES_PQ_BASE_URL=http://127.0.0.1:8088 MES_PQ_DB_URL=... go test -v -run TestStage5_PerformanceQualification ./internal/httpapi` (см. `docs/gmp-validation/PQ_REPORT.md`).
