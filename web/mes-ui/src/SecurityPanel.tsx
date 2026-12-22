@@ -15,11 +15,17 @@ import {
   verifyAuditChain,
 } from "./api";
 
-export default function SecurityPanel() {
+interface SecurityPanelProps {
+  initialJwt?: string;
+  initialPrincipal?: Principal | null;
+  onSessionChange?: (jwt: string, principal: Principal) => void;
+}
+
+export default function SecurityPanel({ initialJwt = "", initialPrincipal = null, onSessionChange }: SecurityPanelProps) {
   const [accounts, setAccounts] = useState<DevAccount[]>([]);
   const [selectedLogin, setSelectedLogin] = useState<string>("");
-  const [sessionJwt, setSessionJwt] = useState<string>("");
-  const [principal, setPrincipal] = useState<Principal | null>(null);
+  const [sessionJwt, setSessionJwt] = useState<string>(initialJwt);
+  const [principal, setPrincipal] = useState<Principal | null>(initialPrincipal);
 
   const [auditItems, setAuditItems] = useState<AuditRecord[]>([]);
   const [auditTotal, setAuditTotal] = useState<number>(0);
@@ -72,6 +78,7 @@ export default function SecurityPanel() {
         setSelectedLogin(login);
         setSessionJwt(session.access_jwt);
         setPrincipal(session.principal);
+        onSessionChange?.(session.access_jwt, session.principal);
         setStatusMessage("Активирована DEV-сессия: " + session.principal.full_name + " (" + session.principal.roles.join(", ") + ")");
         await refreshData(session.access_jwt);
       } catch (err) {
@@ -388,3 +395,4 @@ export default function SecurityPanel() {
     </div>
   );
 }
+

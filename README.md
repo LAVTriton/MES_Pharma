@@ -2,7 +2,7 @@
 
 Защищённая отказоустойчивая on-premise Enterprise MES-платформа для фармацевтического производства твёрдых и жидких лекарственных форм. Платформа проектируется и разрабатывается в соответствии с требованиями GMP РФ и ЕАЭС, FDA 21 CFR Part 11, GAMP 5 и принципами целостности данных ALCOA+.
 
-> Текущий этап: **Этап 1 — фундамент информационной безопасности и целостности данных** (Crypto Provider Interface, неизменяемый Audit Trail с хеш-цепочкой и якорением, аутентификация OIDC/AD и RBAC, электронные подписи 21 CFR Part 11 с правилом «четыре глаза», автотесты GAMP 5 `OQ-01`–`OQ-04`, раздел UI «Безопасность и Audit Trail»).
+> Текущий этап: **Этап 2 — базовые производственные модули первой очереди** (Оборудование и помещения ISA-95 с CHT/DHT, Hard-Gated Line Clearance и Calibration OOT; Рецептуры MBR ISA-88 с Potency Compensation; Движение сырья, статусы качества QA, FEFO и Genealogy; SQL-миграция `000003`, HTTP API, разделы `web/mes-ui` и автотесты GAMP 5 `OQ-01`–`OQ-15`).
 
 ## Ключевые характеристики
 
@@ -25,6 +25,21 @@
 | `POST /api/v1/esign/sign` | `esign:sign` | Первичная электронная подпись 21 CFR Part 11 |
 | `POST /api/v1/esign/cosign` | `esign:cosign` | Второе подписание («четыре глаза», роли `supervisor`/`qa`) |
 | `GET /api/v1/esign` | `esign:read` | Просмотр зарегистрированных электронных подписей |
+
+## Реализованные API Этапа 2 (`mes-core`)
+
+| Метод и маршрут | Доступ | Назначение |
+|---|---|---|
+| `GET/POST /api/v1/equipment/rooms`, `GET/POST /api/v1/equipment` | `equipment:read` / `equipment:manage` | Реестр помещений и производственного оборудования (ISA-95) |
+| `POST /api/v1/equipment/{id}/status` | `equipment:manage` | Смена статуса чистоты, CHT/DHT и сроков поверки с записью в eLogbook |
+| `POST /api/v1/equipment/{id}/line-clearance` | `equipment:clearance` | Hard-Gated Line Clearance с чек-листом и двойной электронной подписью |
+| `POST /api/v1/equipment/{id}/calibration-oot` | `equipment:calibrate` | Регистрация Calibration OOT (перевод в `OUT_OF_SERVICE` и расчёт impact window) |
+| `GET /api/v1/equipment/{id}/readiness`, `GET /api/v1/equipment/{id}/elogbook` | `equipment:read` | Проверка допуска к серии (Fail-Closed) и просмотр неизменяемого eLogbook |
+| `GET/POST /api/v1/recipes`, `POST /api/v1/recipes/{id}/submit`, `POST /api/v1/recipes/{id}/approve` | `recipe:read` / `recipe:manage` / `recipe:approve` (QA) | Жизненный цикл ISA-88 MBR и утверждение с электронной подписью 21 CFR Part 11 |
+| `POST /api/v1/recipes/{id}/potency-calc` | `recipe:read` | Расчёт компенсации активности АФС (Potency Compensation) в целых миллиграммах |
+| `GET/POST /api/v1/inventory/lots`, `POST /api/v1/inventory/lots/{id}/quality-status` | `inventory:read` / `inventory:operate` / `inventory:quality` (QA) | Партии сырья, CoA и перевод статуса качества ролью QA |
+| `GET/POST /api/v1/inventory/hus`, `POST /api/v1/inventory/fefo-allocate` | `inventory:read` / `inventory:operate` | Тарные места (HU / GS1 SSCC) и автоматический подбор по FEFO |
+| `GET/POST /api/v1/inventory/movements`, `GET /api/v1/inventory/genealogy` | `inventory:read` / `inventory:operate` | Неизменяемый журнал движений сырья и полная прослеживаемость (Genealogy) |
 
 ## Модули первой очереди (MVP)
 

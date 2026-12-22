@@ -1,4 +1,8 @@
 import { useEffect, useState } from "react";
+import { Principal } from "./api";
+import EquipmentPanel from "./EquipmentPanel";
+import InventoryPanel from "./InventoryPanel";
+import RecipesPanel from "./RecipesPanel";
 import SecurityPanel from "./SecurityPanel";
 
 interface Module {
@@ -9,9 +13,9 @@ interface Module {
 
 const MODULES: Module[] = [
   { id: "security", title: "Безопасность и Audit Trail", description: "Доменная аутентификация OIDC/AD, матрица RBAC, неизменяемый Audit Trail и электронные подписи 21 CFR Part 11" },
-  { id: "equipment", title: "Оборудование и помещения", description: "Статусы чистоты, CHT/DHT, Line Clearance, поверки, eLogbook" },
-  { id: "recipes", title: "Рецептуры MBR", description: "Жизненный цикл ISA-88, модульные блоки, компенсация активности АФС" },
-  { id: "inventory", title: "Движение сырья", description: "Партии и тарные места, статусы качества, FEFO" },
+  { id: "equipment", title: "Оборудование и помещения", description: "Иерархия ISA-95, статусы чистоты, таймеры CHT/DHT, Hard-Gated Line Clearance, поверки, eLogbook" },
+  { id: "recipes", title: "Рецептуры MBR", description: "Жизненный цикл ISA-88, модульные строительные блоки, компенсация активности АФС (Potency Compensation)" },
+  { id: "inventory", title: "Движение сырья", description: "Партии и тарные места (HU), статусы качества QA, автоматический подбор FEFO, прослеживаемость Genealogy" },
   { id: "wd", title: "Weigh & Dispense", description: "Сканирование GS1, приём стабильного веса, двойная подпись" },
   { id: "labels", title: "Печать этикеток", description: "Этикетки тарных мест DataMatrix / Code128, печать over TLS" },
   { id: "reports", title: "Отчёты RBE", description: "Промежуточный отчёт стадии по принципу Review by Exception" },
@@ -22,6 +26,8 @@ type Health = "unknown" | "ok" | "down";
 export default function App() {
   const [active, setActive] = useState<string>(MODULES[0].id);
   const [health, setHealth] = useState<Health>("unknown");
+  const [sessionJwt, setSessionJwt] = useState<string>("");
+  const [principal, setPrincipal] = useState<Principal | null>(null);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -38,7 +44,10 @@ export default function App() {
     <div className="layout">
       <header className="header">
         <h1>MES_Pharma</h1>
-        <span className={"status status-" + health}>{healthText}</span>
+        <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
+          {principal && <span className="status status-ok">{principal.login} ({principal.roles.join(", ")})</span>}
+          <span className={"status status-" + health}>{healthText}</span>
+        </div>
       </header>
       <nav className="nav" aria-label="Модули MVP">
         {MODULES.map((m) => (
@@ -51,7 +60,20 @@ export default function App() {
         <h2>{current.title}</h2>
         <p>{current.description}</p>
         {current.id === "security" ? (
-          <SecurityPanel />
+          <SecurityPanel
+            initialJwt={sessionJwt}
+            initialPrincipal={principal}
+            onSessionChange={(jwt, p) => {
+              setSessionJwt(jwt);
+              setPrincipal(p);
+            }}
+          />
+        ) : current.id === "equipment" ? (
+          <EquipmentPanel sessionJwt={sessionJwt} />
+        ) : current.id === "recipes" ? (
+          <RecipesPanel sessionJwt={sessionJwt} />
+        ) : current.id === "inventory" ? (
+          <InventoryPanel sessionJwt={sessionJwt} principal={principal} />
         ) : (
           <p className="note">Модуль запланирован к реализации на последующих этапах дорожной карты MES_Pharma.</p>
         )}

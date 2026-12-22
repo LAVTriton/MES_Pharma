@@ -16,21 +16,28 @@ import (
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/auth"
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/config"
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/crypto"
+	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/equipment"
 	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/esign"
+	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/inventory"
+	"github.com/LAVTriton/MES_Pharma/services/mes-core/internal/recipes"
 )
 
 const maxJSONBodyBytes = 1 << 20 // 1 MiB
 
-// Dependencies объединяет инициализированные сервисы ядра безопасности Этапа 1.
+// Dependencies объединяет инициализированные сервисы ядра безопасности и производственных модулей.
 type Dependencies struct {
 	Crypto      crypto.Provider
 	Audit       *audit.Service
 	Verifier    auth.TokenVerifier
 	DevProvider *auth.DevProvider
 	ESign       *esign.Service
+	Equipment   *equipment.Service
+	Recipes     *recipes.Service
+	Inventory   *inventory.Service
 }
 
-// BuildDependencies инициализирует криптопровайдер, журнал аудита, OIDC/RBAC и сервис электронных подписей.
+// BuildDependencies инициализирует криптопровайдер, журнал аудита, OIDC/RBAC, электронные подписи
+// и производственные модули Этапа 2 (оборудование, рецептуры MBR, движение сырья).
 func BuildDependencies(cfg config.Config) (Dependencies, error) {
 	var (
 		provider crypto.Provider
@@ -67,7 +74,6 @@ func BuildDependencies(cfg config.Config) (Dependencies, error) {
 			return Dependencies{}, vErr
 		}
 		provider = vaultProv
-		// В PROD ключ проверки OIDC загружается из внешнего IdP/JWKS; для локального теста допускается отдельный ключ.
 		if cfg.CryptoKeyB64 != "" {
 			edProv, eErr := crypto.NewEd25519ProviderFromBase64(cfg.CryptoKeyB64, cfg.CryptoKeyVersion)
 			if eErr != nil {
@@ -126,13 +132,38 @@ func BuildDependencies(cfg config.Config) (Dependencies, error) {
 		return Dependencies{}, err
 	}
 
-	return Dependencies{
+	eqSvc, err := equipment.NewService(auditSvc, esignSvc)
+	if err != nil {
+		return Dependencies{}, err
+	}
+	recSvc, err := recipes.NewService(auditSvc, esignSvc)
+	if err != nil {
+		return Dependencies{}, err
+	}
+	invSvc, err := inventory.NewService(auditSvc, esignSvc)
+	if err != nil {
+		return Dependencies{}, err
+	}
+
+	deps := Dependencies{
 		Crypto:      provider,
 		Audit:       auditSvc,
 		Verifier:    verifier,
 		DevProvider: devProv,
 		ESign:       esignSvc,
-	}, nil
+		Equipment:   eqSvc,
+		Recipes:     recSvc,
+		Inventory:   invSvc,
+	}
+
+	// Преднастроенные демонстрационные данные загружаются строго в среде DEV (в PROD — программный запрет).
+	if cfg.Env == "dev" {
+		if err := seedDevData(deps); err != nil {
+			return Dependencies{}, fmt.Errorf("ошибка инициализации демонстрационных данных DEV: %w", err)
+		}
+	}
+
+	return deps, nil
 }
 
 // BuildRouter собирает зависимости и возвращает готовый HTTP-маршрутизатор.
@@ -144,7 +175,7 @@ func BuildRouter(cfg config.Config, logger *slog.Logger) (http.Handler, error) {
 	return NewRouter(cfg, logger, deps), nil
 }
 
-// NewRouter формирует маршруты служебных и прикладных API Этапа 1.
+// NewRouter формирует маршруты служебных и прикладных API Этапов 1 и 2.
 func NewRouter(cfg config.Config, logger *slog.Logger, deps Dependencies) http.Handler {
 	mux := http.NewServeMux()
 
@@ -295,6 +326,9 @@ func NewRouter(cfg config.Config, logger *slog.Logger, deps Dependencies) http.H
 			"total": len(items),
 		})
 	}))
+
+	// Производственные маршруты Этапа 2 (Оборудование, Рецептуры MBR, Сырьё и FEFO).
+	registerStage2Routes(mux, withPerm, deps)
 
 	var handler http.Handler = mux
 	handler = requestLog(logger, handler)

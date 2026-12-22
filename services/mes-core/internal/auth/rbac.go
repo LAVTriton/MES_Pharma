@@ -18,15 +18,23 @@ const (
 type Permission string
 
 const (
-	PermAuditRead       Permission = "audit:read"
-	PermAuditVerify     Permission = "audit:verify"
-	PermESignSign       Permission = "esign:sign"
-	PermESignCosign     Permission = "esign:cosign"
-	PermESignRead       Permission = "esign:read"
-	PermEquipmentManage Permission = "equipment:manage"
-	PermRecipeApprove   Permission = "recipe:approve"
-	PermBatchExecute    Permission = "batch:execute"
-	PermSystemAdmin     Permission = "system:admin"
+	PermAuditRead          Permission = "audit:read"
+	PermAuditVerify        Permission = "audit:verify"
+	PermESignSign          Permission = "esign:sign"
+	PermESignCosign        Permission = "esign:cosign"
+	PermESignRead          Permission = "esign:read"
+	PermEquipmentRead      Permission = "equipment:read"
+	PermEquipmentManage    Permission = "equipment:manage"
+	PermEquipmentClearance Permission = "equipment:clearance"
+	PermEquipmentCalibrate Permission = "equipment:calibrate"
+	PermRecipeRead         Permission = "recipe:read"
+	PermRecipeManage       Permission = "recipe:manage"
+	PermRecipeApprove      Permission = "recipe:approve"
+	PermInventoryRead      Permission = "inventory:read"
+	PermInventoryOperate   Permission = "inventory:operate"
+	PermInventoryQuality   Permission = "inventory:quality"
+	PermBatchExecute       Permission = "batch:execute"
+	PermSystemAdmin        Permission = "system:admin"
 )
 
 // rolePermissions фиксирует матрицу разделения обязанностей (Segregation of Duties, GMP Annex 11).
@@ -37,6 +45,11 @@ var rolePermissions = map[Role][]Permission{
 		PermESignSign,
 		PermESignRead,
 		PermAuditRead,
+		PermEquipmentRead,
+		PermEquipmentClearance,
+		PermRecipeRead,
+		PermInventoryRead,
+		PermInventoryOperate,
 	},
 	RoleSupervisor: {
 		PermBatchExecute,
@@ -45,17 +58,36 @@ var rolePermissions = map[Role][]Permission{
 		PermESignRead,
 		PermAuditRead,
 		PermAuditVerify,
+		PermEquipmentRead,
+		PermEquipmentManage,
+		PermEquipmentClearance,
+		PermRecipeRead,
+		PermRecipeManage,
+		PermInventoryRead,
+		PermInventoryOperate,
 	},
 	RoleQA: {
+		PermRecipeRead,
+		PermRecipeManage,
 		PermRecipeApprove,
 		PermESignSign,
 		PermESignCosign,
 		PermESignRead,
 		PermAuditRead,
 		PermAuditVerify,
+		PermEquipmentRead,
+		PermEquipmentManage,
+		PermEquipmentClearance,
+		PermEquipmentCalibrate,
+		PermInventoryRead,
+		PermInventoryOperate,
+		PermInventoryQuality,
 	},
 	RoleMetrologist: {
+		PermEquipmentRead,
 		PermEquipmentManage,
+		PermEquipmentCalibrate,
+		PermRecipeRead,
 		PermESignSign,
 		PermESignRead,
 		PermAuditRead,
@@ -64,9 +96,13 @@ var rolePermissions = map[Role][]Permission{
 		PermAuditRead,
 		PermAuditVerify,
 		PermESignRead,
+		PermEquipmentRead,
+		PermRecipeRead,
+		PermInventoryRead,
 	},
 	RoleAdmin: {
 		PermSystemAdmin,
+		PermEquipmentRead,
 		PermEquipmentManage,
 		PermAuditRead,
 		PermAuditVerify,
@@ -97,7 +133,7 @@ func HasAnyRole(roles []Role, allowed ...Role) bool {
 // PermissionsForRoles возвращает дедуплицированный отсортированный список разрешений для набора ролей.
 func PermissionsForRoles(roles []Role) []Permission {
 	seen := make(map[Permission]struct{})
-	out := make([]Permission, 0, 8)
+	out := make([]Permission, 0, 12)
 	for _, r := range roles {
 		for _, p := range rolePermissions[r] {
 			if _, exists := seen[p]; !exists {
