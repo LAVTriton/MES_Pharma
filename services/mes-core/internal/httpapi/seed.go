@@ -19,19 +19,19 @@ func seedDevData(deps Dependencies) error {
 	now := time.Now().UTC()
 
 	metro := auth.Principal{
-		ID: "ad-guid-met-001", Login: "volkov.met", FullName: "Волков Игорь Николаевич",
+		ID: "10000000-0000-4000-8000-000000000004", Login: "volkov.met", FullName: "Волков Игорь Николаевич",
 		Roles: []auth.Role{auth.RoleMetrologist}, AuthTime: now, TerminalID: "DEV-SEED", ClientIP: "127.0.0.1",
 	}
 	sup := auth.Principal{
-		ID: "ad-guid-sup-001", Login: "smirnova.sup", FullName: "Смирнова Е.В.",
+		ID: "10000000-0000-4000-8000-000000000002", Login: "smirnova.sup", FullName: "Смирнова Е.В.",
 		Roles: []auth.Role{auth.RoleSupervisor}, AuthTime: now, TerminalID: "DEV-SEED", ClientIP: "127.0.0.1",
 	}
 	qa := auth.Principal{
-		ID: "ad-guid-qa-001", Login: "kuznetsov.qa", FullName: "Кузнецов Дмитрий Сергеевич",
+		ID: "10000000-0000-4000-8000-000000000003", Login: "kuznetsov.qa", FullName: "Кузнецов Дмитрий Сергеевич",
 		Roles: []auth.Role{auth.RoleQA}, AuthTime: now, TerminalID: "DEV-SEED", ClientIP: "127.0.0.1",
 	}
 	op := auth.Principal{
-		ID: "ad-guid-op-001", Login: "ivanov.op", FullName: "Иванов И.И.",
+		ID: "10000000-0000-4000-8000-000000000001", Login: "ivanov.op", FullName: "Иванов И.И.",
 		Roles: []auth.Role{auth.RoleOperator}, AuthTime: now, TerminalID: "DEV-SEED", ClientIP: "127.0.0.1",
 	}
 

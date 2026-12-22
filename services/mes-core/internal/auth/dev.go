@@ -31,12 +31,12 @@ func NewDevProvider(env, issuer, audience, keyID string, privKey ed25519.Private
 		return nil, errors.New("некорректный ключ Ed25519 для DEV-провайдера")
 	}
 	list := []DirectoryAccount{
-		{ObjectGUID: "ad-guid-op-001", Login: "ivanov.op", FullName: "Иванов Алексей Петрович", Roles: []Role{RoleOperator}, Department: "Участок взвешивания и дозирования"},
-		{ObjectGUID: "ad-guid-sup-001", Login: "smirnova.sup", FullName: "Смирнова Елена Викторовна", Roles: []Role{RoleSupervisor}, Department: "Сменный контроль производства"},
-		{ObjectGUID: "ad-guid-qa-001", Login: "kuznetsov.qa", FullName: "Кузнецов Дмитрий Сергеевич", Roles: []Role{RoleQA}, Department: "Отдел обеспечения качества (QA)"},
-		{ObjectGUID: "ad-guid-met-001", Login: "volkov.met", FullName: "Волков Игорь Николаевич", Roles: []Role{RoleMetrologist}, Department: "Служба метрологии и КИПиА"},
-		{ObjectGUID: "ad-guid-aud-001", Login: "orlova.aud", FullName: "Орлова Наталья Александровна", Roles: []Role{RoleAuditor}, Department: "Внутренний аудит GMP"},
-		{ObjectGUID: "ad-guid-adm-001", Login: "sokolov.adm", FullName: "Соколов Сергей Андреевич", Roles: []Role{RoleAdmin}, Department: "Служба информационных технологий"},
+		{ObjectGUID: "10000000-0000-4000-8000-000000000001", Login: "ivanov.op", FullName: "Иванов Алексей Петрович", Roles: []Role{RoleOperator}, Department: "Участок взвешивания и дозирования"},
+		{ObjectGUID: "10000000-0000-4000-8000-000000000002", Login: "smirnova.sup", FullName: "Смирнова Елена Викторовна", Roles: []Role{RoleSupervisor}, Department: "Сменный контроль производства"},
+		{ObjectGUID: "10000000-0000-4000-8000-000000000003", Login: "kuznetsov.qa", FullName: "Кузнецов Дмитрий Сергеевич", Roles: []Role{RoleQA}, Department: "Отдел обеспечения качества (QA)"},
+		{ObjectGUID: "10000000-0000-4000-8000-000000000004", Login: "volkov.met", FullName: "Волков Игорь Николаевич", Roles: []Role{RoleMetrologist}, Department: "Служба метрологии и КИПиА"},
+		{ObjectGUID: "10000000-0000-4000-8000-000000000005", Login: "orlova.aud", FullName: "Орлова Наталья Александровна", Roles: []Role{RoleAuditor}, Department: "Внутренний аудит GMP"},
+		{ObjectGUID: "10000000-0000-4000-8000-000000000006", Login: "sokolov.adm", FullName: "Соколов Сергей Андреевич", Roles: []Role{RoleAdmin}, Department: "Служба информационных технологий"},
 	}
 	accounts := make(map[string]DirectoryAccount, len(list))
 	order := make([]string, 0, len(list))

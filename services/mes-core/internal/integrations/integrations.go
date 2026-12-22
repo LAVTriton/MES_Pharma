@@ -286,11 +286,14 @@ func NewService(cfg Config, auditSvc *audit.Service) (*Service, error) {
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			return nil, fmt.Errorf("%w: некорректный MES_INTEGRATION_HUB_URL %q", ErrInvalidInput, hubURL)
 		}
+		if env == "prod" && u.Scheme != "https" {
+			return nil, fmt.Errorf("%w: в среде PROD адрес MES_INTEGRATION_HUB_URL обязан использовать схему https://", ErrInvalidInput)
+		}
 		s.hubURL = hubURL
 		s.httpClient = &http.Client{
 			Timeout: timeout,
 			Transport: &http.Transport{
-				TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
+				TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS13},
 			},
 		}
 	}

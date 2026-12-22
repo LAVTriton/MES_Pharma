@@ -39,7 +39,7 @@ func TestOQ04_ReAuthAndMandatoryAttributes(t *testing.T) {
 	ctx := context.Background()
 
 	opFresh := auth.Principal{
-		ID:       "ad-guid-op-001",
+		ID:       "10000000-0000-4000-8000-000000000001",
 		Login:    "ivanov.op",
 		FullName: "Иванов Алексей Петрович",
 		Roles:    []auth.Role{auth.RoleOperator},
@@ -101,21 +101,21 @@ func TestOQ04_FourEyesRuleAndAuditLogging(t *testing.T) {
 	ctx := context.Background()
 
 	op := auth.Principal{
-		ID:       "ad-guid-op-001",
+		ID:       "10000000-0000-4000-8000-000000000001",
 		Login:    "ivanov.op",
 		FullName: "Иванов Алексей Петрович",
 		Roles:    []auth.Role{auth.RoleOperator},
 		AuthTime: time.Now().UTC(),
 	}
 	otherOp := auth.Principal{
-		ID:       "ad-guid-op-002",
+		ID:       "10000000-0000-4000-8000-000000000011",
 		Login:    "petrov.op",
 		FullName: "Петров Виктор Иванович",
 		Roles:    []auth.Role{auth.RoleOperator},
 		AuthTime: time.Now().UTC(),
 	}
 	supervisor := auth.Principal{
-		ID:       "ad-guid-sup-001",
+		ID:       "10000000-0000-4000-8000-000000000002",
 		Login:    "smirnova.sup",
 		FullName: "Смирнова Елена Викторовна",
 		Roles:    []auth.Role{auth.RoleSupervisor},

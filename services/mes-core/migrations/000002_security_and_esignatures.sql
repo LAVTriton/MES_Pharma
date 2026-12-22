@@ -18,7 +18,7 @@ CREATE INDEX IF NOT EXISTS audit_trail_action_idx ON mes.audit_trail (action, oc
 
 -- Неизменяемая таблица электронных подписей по FDA 21 CFR Part 11 (правило «четыре глаза»).
 CREATE TABLE IF NOT EXISTS mes.electronic_signatures (
-    id                  TEXT        PRIMARY KEY,
+    id                  UUID        PRIMARY KEY,
     signer_id           TEXT        NOT NULL,
     signer_full_name    TEXT        NOT NULL,
     signer_role         TEXT        NOT NULL,
@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS mes.electronic_signatures (
     signed_at_utc       TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
     signature           TEXT        NOT NULL,
     key_version         TEXT        NOT NULL,
-    parent_signature_id TEXT        REFERENCES mes.electronic_signatures(id),
+    parent_signature_id UUID        REFERENCES mes.electronic_signatures(id),
     audit_record_id     BIGINT      REFERENCES mes.audit_trail(id)
 );
 

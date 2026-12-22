@@ -2,6 +2,8 @@
 -- электронного маршрутного листа (eBR Execution), отклонений (Deviations) и выпуска серий QA.
 -- Соответствие: GMP Annex 11, 21 CFR Part 11, ALCOA+ (append-only для производственных записей).
 
+BEGIN;
+
 -- 1. Производственные заказы на серию (Batch Orders), создаваемые строго из утверждённой MBR.
 CREATE TABLE IF NOT EXISTS mes.batch_orders (
     id                   UUID PRIMARY KEY,
@@ -12,8 +14,8 @@ CREATE TABLE IF NOT EXISTS mes.batch_orders (
     product_code         TEXT NOT NULL,
     product_name         TEXT NOT NULL,
     status               TEXT NOT NULL CHECK (status IN ('PLANNED', 'IN_PROGRESS', 'PENDING_QA_RELEASE', 'RELEASED', 'REJECTED')),
-    primary_equipment_id UUID NOT NULL REFERENCES mes.equipment(id),
-    room_id              UUID NOT NULL REFERENCES mes.rooms(id),
+    primary_equipment_id TEXT NOT NULL REFERENCES mes.equipment(id),
+    room_id              TEXT NOT NULL REFERENCES mes.rooms(id),
     planned_size_mg      BIGINT NOT NULL CHECK (planned_size_mg > 0),
     created_by           TEXT NOT NULL,
     created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -38,7 +40,7 @@ CREATE TABLE IF NOT EXISTS mes.dispense_records (
     internal_lot           TEXT NOT NULL,
     hu_id                  UUID NOT NULL REFERENCES mes.handling_units(id),
     hu_code                TEXT NOT NULL,
-    scale_id               UUID NOT NULL REFERENCES mes.equipment(id),
+    scale_id               TEXT NOT NULL REFERENCES mes.equipment(id),
     target_active_mg       BIGINT NOT NULL CHECK (target_active_mg > 0),
     compensated_target_mg  BIGINT NOT NULL CHECK (compensated_target_mg > 0),
     min_mg                 BIGINT NOT NULL CHECK (min_mg > 0),
@@ -53,10 +55,10 @@ CREATE TABLE IF NOT EXISTS mes.dispense_records (
     label_job_id           TEXT,
     inventory_movement_seq BIGINT NOT NULL REFERENCES mes.inventory_movements(seq),
     performer_id           TEXT NOT NULL,
-    performer_signature_id UUID NOT NULL,
+    performer_signature_id UUID NOT NULL REFERENCES mes.electronic_signatures(id),
     verifier_id            TEXT,
-    verifier_signature_id  UUID,
-    audit_record_id        BIGINT,
+    verifier_signature_id  UUID REFERENCES mes.electronic_signatures(id),
+    audit_record_id        BIGINT REFERENCES mes.audit_trail(id),
     weighed_at             TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -83,16 +85,16 @@ CREATE TABLE IF NOT EXISTS mes.ebr_step_records (
     step_code              TEXT NOT NULL,
     block_type             TEXT NOT NULL,
     title                  TEXT NOT NULL,
-    equipment_id           UUID REFERENCES mes.equipment(id),
+    equipment_id           TEXT REFERENCES mes.equipment(id),
     ipc_results            JSONB NOT NULL DEFAULT '[]'::jsonb,
     ipc_passed             BOOLEAN NOT NULL,
     deviation_ids          JSONB NOT NULL DEFAULT '[]'::jsonb,
     performer_id           TEXT NOT NULL,
-    performer_signature_id UUID NOT NULL,
+    performer_signature_id UUID NOT NULL REFERENCES mes.electronic_signatures(id),
     verifier_id            TEXT,
-    verifier_signature_id  UUID,
+    verifier_signature_id  UUID REFERENCES mes.electronic_signatures(id),
     notes                  TEXT,
-    audit_record_id        BIGINT,
+    audit_record_id        BIGINT REFERENCES mes.audit_trail(id),
     executed_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE (batch_id, step_code)
 );
@@ -127,9 +129,9 @@ CREATE TABLE IF NOT EXISTS mes.deviations (
     capa_justification      TEXT,
     resolution_action       TEXT,
     resolved_by             TEXT,
-    resolution_signature_id UUID,
+    resolution_signature_id UUID REFERENCES mes.electronic_signatures(id),
     resolved_at             TIMESTAMPTZ,
-    audit_record_id         BIGINT
+    audit_record_id         BIGINT REFERENCES mes.audit_trail(id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_deviations_batch ON mes.deviations (batch_id, status);
@@ -143,9 +145,9 @@ CREATE TABLE IF NOT EXISTS mes.batch_releases (
     decision        TEXT NOT NULL CHECK (decision IN ('RELEASED', 'REJECTED')),
     rbe_summary     JSONB NOT NULL,
     qa_actor_id     TEXT NOT NULL,
-    qa_signature_id UUID NOT NULL,
+    qa_signature_id UUID NOT NULL REFERENCES mes.electronic_signatures(id),
     reason          TEXT NOT NULL,
-    audit_record_id BIGINT,
+    audit_record_id BIGINT REFERENCES mes.audit_trail(id),
     released_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -160,3 +162,25 @@ DROP TRIGGER IF EXISTS trg_batch_releases_no_truncate ON mes.batch_releases;
 CREATE TRIGGER trg_batch_releases_no_truncate
     BEFORE TRUNCATE ON mes.batch_releases
     FOR EACH STATEMENT EXECUTE FUNCTION mes.forbid_append_only_mutation();
+
+-- Права роли приложения mes_app (принцип минимальных привилегий).
+REVOKE ALL ON TABLE
+    mes.batch_orders,
+    mes.dispense_records,
+    mes.ebr_step_records,
+    mes.deviations,
+    mes.batch_releases
+FROM PUBLIC;
+
+GRANT SELECT, INSERT, UPDATE ON TABLE
+    mes.batch_orders,
+    mes.deviations
+TO mes_app;
+
+GRANT SELECT, INSERT ON TABLE
+    mes.dispense_records,
+    mes.ebr_step_records,
+    mes.batch_releases
+TO mes_app;
+
+COMMIT;

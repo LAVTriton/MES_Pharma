@@ -50,6 +50,13 @@ func TestOQ21_ProdSimulatorProhibitionAndFailClosed(t *testing.T) {
 	if _, err := prodSvc.FetchERPOrders(context.Background(), qaPrincipal()); !errors.Is(err, integrations.ErrFailClosedNotConfigured) {
 		t.Fatalf("ожидался Fail-Closed отказ при отсутствии URL в PROD, получено: %v", err)
 	}
+
+	if _, err := integrations.NewService(integrations.Config{Env: "prod", HubURL: "http://hub.internal:8092"}, auditSvc); !errors.Is(err, integrations.ErrInvalidInput) {
+		t.Fatalf("ожидался запрет http:// в среде PROD, получено: %v", err)
+	}
+	if _, err := integrations.NewService(integrations.Config{Env: "prod", HubURL: "https://hub.internal:8092"}, auditSvc); err != nil {
+		t.Fatalf("ожидалось принятие https:// в среде PROD, получено: %v", err)
+	}
 }
 
 // TestOQ22_ERPOrdersGoodsIssueBatchConfirmationAndIdempotency проверяет автономную интеграцию с ERP:

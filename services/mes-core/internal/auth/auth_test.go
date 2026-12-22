@@ -52,7 +52,7 @@ func TestOQ03_OIDCValidationAndRBAC(t *testing.T) {
 	// Проверка просроченного JWT.
 	expiredJWT, err := SignOIDCJWT(priv, "v1", OIDCClaims{
 		Issuer:   "https://idp.mes.local",
-		Subject:  "ad-guid-op-001",
+		Subject:  "10000000-0000-4000-8000-000000000001",
 		Audience: "mes-core",
 		Login:    "ivanov.op",
 		Roles:    []Role{RoleOperator},
@@ -68,7 +68,7 @@ func TestOQ03_OIDCValidationAndRBAC(t *testing.T) {
 	// Проверка неверного issuer.
 	wrongIssJWT, err := SignOIDCJWT(priv, "v1", OIDCClaims{
 		Issuer:   "https://untrusted.local",
-		Subject:  "ad-guid-op-001",
+		Subject:  "10000000-0000-4000-8000-000000000001",
 		Audience: "mes-core",
 		Login:    "ivanov.op",
 		Roles:    []Role{RoleOperator},

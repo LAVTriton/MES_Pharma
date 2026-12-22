@@ -1,5 +1,5 @@
 -- MES_Pharma: начальная схема (Этап 0)
--- Неизменяемый журнал аудита (append-only) и базовые справочники.
+-- Неизменяемый журнал аудита (append-only) и базовые объекты ядра.
 
 BEGIN;
 
@@ -50,7 +50,7 @@ CREATE TABLE mes.audit_anchor (
     to_record_id    BIGINT      NOT NULL REFERENCES mes.audit_trail(id),
     root_hash       CHAR(64)    NOT NULL,
     signature       TEXT        NOT NULL,
-    key_version     INT         NOT NULL,
+    key_version     TEXT        NOT NULL,
     external_ref    TEXT,
     anchored_at     TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
 );
@@ -59,24 +59,9 @@ CREATE TRIGGER audit_anchor_no_update_delete
     BEFORE UPDATE OR DELETE ON mes.audit_anchor
     FOR EACH ROW EXECUTE FUNCTION mes.audit_trail_immutable();
 
--- Базовые справочники ядра.
-CREATE TABLE mes.equipment_unit (
-    id               TEXT PRIMARY KEY,
-    parent_id        TEXT REFERENCES mes.equipment_unit(id),
-    kind             TEXT NOT NULL CHECK (kind IN ('SITE','AREA','ROOM','BOOTH','EQUIPMENT','SCALE','PRINTER')),
-    name             TEXT NOT NULL,
-    clean_status     TEXT NOT NULL DEFAULT 'DIRTY' CHECK (clean_status IN ('CLEAN','DIRTY','CLEANING')),
-    calibration_due  DATE,
-    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE TABLE mes.material_lot (
-    lot_id           TEXT PRIMARY KEY,
-    material_id      TEXT NOT NULL,
-    quality_status   TEXT NOT NULL CHECK (quality_status IN ('QUARANTINE','RELEASED','REJECTED','EXPIRED')),
-    expiry_date      DATE NOT NULL,
-    retest_date      DATE
-);
+CREATE TRIGGER audit_anchor_no_truncate
+    BEFORE TRUNCATE ON mes.audit_anchor
+    FOR EACH STATEMENT EXECUTE FUNCTION mes.audit_trail_immutable();
 
 -- Роль приложения: только чтение и добавление в журнал аудита.
 DO $$
@@ -89,6 +74,5 @@ $$;
 REVOKE ALL ON mes.audit_trail, mes.audit_anchor FROM PUBLIC;
 GRANT USAGE ON SCHEMA mes TO mes_app;
 GRANT SELECT, INSERT ON mes.audit_trail, mes.audit_anchor TO mes_app;
-GRANT SELECT, INSERT, UPDATE ON mes.equipment_unit, mes.material_lot TO mes_app;
 
 COMMIT;

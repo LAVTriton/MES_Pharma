@@ -1,11 +1,14 @@
 -- Миграция 000003: базовые производственные модули Этапа 2 (Оборудование и помещения, Рецептуры MBR, Движение сырья и статусы качества).
 -- Все журналы (equipment_elogbook, inventory_movements) защищены от UPDATE/DELETE/TRUNCATE (ALCOA+, 21 CFR Part 11).
 
+BEGIN;
+
 CREATE OR REPLACE FUNCTION mes.forbid_append_only_mutation()
 RETURNS TRIGGER AS $$
 BEGIN
     RAISE EXCEPTION 'Таблица %.% защищена в режиме append-only: операции UPDATE, DELETE и TRUNCATE запрещены (21 CFR Part 11 / ALCOA+)',
-        TG_TABLE_SCHEMA, TG_TABLE_NAME;
+        TG_TABLE_SCHEMA, TG_TABLE_NAME
+        USING ERRCODE = 'insufficient_privilege';
 END;
 $$ LANGUAGE plpgsql;
 
@@ -62,7 +65,7 @@ CREATE TABLE IF NOT EXISTS mes.equipment_elogbook (
     actor_login     TEXT NOT NULL,
     actor_role      TEXT NOT NULL,
     details         JSONB NOT NULL DEFAULT '{}'::jsonb,
-    audit_record_id BIGINT
+    audit_record_id BIGINT REFERENCES mes.audit_trail(id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_elogbook_target_time ON mes.equipment_elogbook (target_id, occurred_at);
@@ -176,7 +179,7 @@ CREATE TABLE IF NOT EXISTS mes.inventory_movements (
     actor_guid       TEXT NOT NULL,
     actor_login      TEXT NOT NULL,
     reason           TEXT NOT NULL,
-    audit_record_id  BIGINT
+    audit_record_id  BIGINT REFERENCES mes.audit_trail(id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_inventory_movements_batch ON mes.inventory_movements (batch_number);
@@ -192,3 +195,36 @@ DROP TRIGGER IF EXISTS trg_inventory_movements_no_truncate ON mes.inventory_move
 CREATE TRIGGER trg_inventory_movements_no_truncate
     BEFORE TRUNCATE ON mes.inventory_movements
     FOR EACH STATEMENT EXECUTE FUNCTION mes.forbid_append_only_mutation();
+
+-- Права роли приложения mes_app (принцип минимальных привилегий).
+REVOKE ALL ON TABLE
+    mes.rooms,
+    mes.equipment,
+    mes.equipment_elogbook,
+    mes.line_clearances,
+    mes.mbr_recipes,
+    mes.material_lots,
+    mes.handling_units,
+    mes.inventory_movements
+FROM PUBLIC;
+
+GRANT SELECT, INSERT, UPDATE ON TABLE
+    mes.rooms,
+    mes.equipment,
+    mes.line_clearances,
+    mes.mbr_recipes,
+    mes.material_lots,
+    mes.handling_units
+TO mes_app;
+
+GRANT SELECT, INSERT ON TABLE
+    mes.equipment_elogbook,
+    mes.inventory_movements
+TO mes_app;
+
+GRANT USAGE, SELECT ON SEQUENCE
+    mes.equipment_elogbook_seq_seq,
+    mes.inventory_movements_seq_seq
+TO mes_app;
+
+COMMIT;

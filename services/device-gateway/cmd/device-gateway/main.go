@@ -1,18 +1,24 @@
 // Команда device-gateway запускает шлюз производственного оборудования (весы MT-SICS/SBI и принтеры ZPL).
+// Шлюз не имеет прямого доступа к БД ядра MES.
 package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/LAVTriton/MES_Pharma/services/device-gateway/internal/gatewayapi"
 	"github.com/LAVTriton/MES_Pharma/services/device-gateway/internal/printers"
 )
+
+// ErrDatabaseAccessForbidden возвращается при попытке передать шлюзу оборудования строку подключения к БД ядра.
+var ErrDatabaseAccessForbidden = errors.New("Device Gateway не должен иметь доступа к БД ядра: удалите MES_DATABASE_URL из конфигурации")
 
 func getenv(k, d string) string {
 	if v := os.Getenv(k); v != "" {
@@ -21,8 +27,21 @@ func getenv(k, d string) string {
 	return d
 }
 
+// validateGatewayEnv проверяет соблюдение архитектурной изоляции шлюза от базы данных ядра MES.
+func validateGatewayEnv() error {
+	if strings.TrimSpace(os.Getenv("MES_DATABASE_URL")) != "" {
+		return ErrDatabaseAccessForbidden
+	}
+	return nil
+}
+
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	if err := validateGatewayEnv(); err != nil {
+		logger.Error("нарушение политики изоляции шлюза оборудования", "error", err)
+		os.Exit(1)
+	}
+
 	env := getenv("MES_ENV", "dev")
 	addr := getenv("GW_HEALTH_ADDR", "127.0.0.1:8091")
 
