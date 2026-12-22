@@ -30,3 +30,47 @@
 | URS-PQ-003 | Полный цикл MBR (QA-утверждение), партия сырья/HU/FEFO и Hard-Gated Line Clearance («четыре глаза») в PostgreSQL | FS-PQ-003 | services/mes-core/internal/equipment, recipes, inventory, storage/postgres | TestStage5_PerformanceQualification/PQ-03_EquipmentMBRAndInventory (PQ-03) | PQ | Реализовано и пройдено (Этап 5) |
 | URS-PQ-004 | Живое взвешивание через Device Gateway и симуляторы весов/принтера ZPL, eBR, отклонение IPC OOS/CAPA, выпуск QA и подписанное досье GMP | FS-PQ-004 | services/device-gateway, device-simulators, mes-core/internal/weighdispense, ebr, reports | TestStage5_PerformanceQualification/PQ-04_WeighDispense_EBR_Dossier (PQ-04) | PQ | Реализовано и пройдено (Этап 5) |
 | URS-PQ-005 | Сохранность данных и криптографической цепочки audit_trail после перезапуска mes-core, неизменяемость ALCOA+ под ролью mes_app | FS-PQ-005 | services/mes-core/internal/storage/postgres, migrations/000001..000005 | TestStage5_PerformanceQualification/PQ-05_RestartPersistenceAndALCOAImmutability (PQ-05) | PQ | Реализовано и пройдено (Этап 5) |
+
+
+## Требования версии 2.0 (расширяемая модульная платформа)
+
+| URS | Требование | FS | Модуль / компонент | Обоснование | Квалификация | Статус |
+|---|---|---|---|---|---|---|
+| URS-MOD-001 | Расширяемая модульная платформа: регистрация модуля через ModuleManifest без изменения кода Platform Core | FS-MOD-001 | Platform Core / реестр модулей | ADR-006 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-MOD-002 | Fail-Closed шлюз совместимости (ACTIVE/DEGRADED/MAINTENANCE/INCOMPATIBLE) и утверждение активации GMP-модуля ролью QA | FS-MOD-002 | Platform Core / реестр модулей | ADR-006 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-MOD-003 | Единый агрегатор модулей (Portal Shell): SSO/OIDC, отображение модулей по RBAC, выделенный вход /modules/<module_id> | FS-MOD-003 | Platform Core / Portal Shell | ADR-006 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-MOD-004 | Изоляция данных модулей (db_schema_prefix) и обмен только через API и версионированные события Platform Bus | FS-MOD-004 | Platform Core / Platform Bus | ADR-006 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-MOD-005 | Shopfloor Integration Bus по принципу MSI Plug & Produce с Message Broker / Processor | FS-MOD-005 | Platform Core / Shopfloor Bus | ADR-006 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-VER-001 | Версионность SemVer платформы и каждого модуля, API /api/v2/platform/version и /api/v2/platform/modules | FS-VER-001 | Platform Core | ADR-006 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-VER-002 | Фиксация platform_version, module_id, module_version в каждой записи audit_trail и отчёте GMP | FS-VER-002 | Platform Core / Audit Trail | ADR-006 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-VER-003 | Режимы выпуска TEST -> ENGINEERING -> GMP с раздельными матрицами утверждения | FS-VER-003 | Platform Core / Run Types | ADR-006 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-ADM-001 | Управление настройками, коннекторами, пользователями, группами, назначением ролей и реестром модулей | FS-ADM-001 | mod-admin | ADR-007 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-RBAC-001 | Ролевая модель из 8 ролей (OPERATOR, MASTER, TECHNOLOGIST, RECIPE_AUTHOR, RECIPE_APPROVER, QA, QP, ADMIN) с единичными правами resource.action | FS-RBAC-001 | Platform Core / RBAC | ADR-007 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-RBAC-002 | Разделение прав *.write и *.approve и проверка «четырёх глаз» по actor_guid | FS-RBAC-002 | Platform Core / RBAC | ADR-007 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-RBAC-003 | Запрет назначения ADMIN прав утверждения GMP-объектов и выпуска серий; выпуск серии только QP | FS-RBAC-003 | Platform Core / RBAC | ADR-007 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-RBAC-004 | Динамическая регистрация единичных прав из declared_permissions нового модуля | FS-RBAC-004 | Platform Core / RBAC | ADR-007 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-OBJ-001 | Единый модуль объектов с 4 разделами: оборудование, помещения, принтеры этикеток, вспомогательное оборудование и инвентарь | FS-OBJ-001 | mod-objects | ADR-008 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-OBJ-002 | Иерархия Класс -> Тип -> Экземпляр с единым набором базовых параметров и расширяемыми типизированными атрибутами | FS-OBJ-002 | mod-objects | ADR-008 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-OBJ-003 | Диаграммы состояний с матрицей переходов, таймеры CHT/DHT, счётчики кампаний и автоматическая блокировка | FS-OBJ-003 | mod-objects | ADR-008 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-OBJ-004 | Метрологический статус по времени или workflow-рецепту ESP; обязательное сканирование штрихкода перед использованием | FS-OBJ-004 | mod-objects | ADR-008 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-OBJ-005 | Журнал изменений объекта в audit_trail и раздельные права создания/изменения и утверждения | FS-OBJ-005 | mod-objects | ADR-008 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-CLN-001 | Версионируемые и утверждаемые типы очисток (CleaningType) с описанием и параметрами | FS-CLN-001 | mod-cleaning | ADR-008 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-CLN-002 | Условные правила очистки по объектам (CleaningRule) и Fail-Closed блокировка до верификации | FS-CLN-002 | mod-cleaning | ADR-008 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-LOG-001 | Универсальный eLogbook: шаблоны записей, автоматическое наполнение событиями, поиск, очередь обзора QA | FS-LOG-001 | mod-elogbook | ADR-008 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-REC-V2-001 | Библиотечные элементы рецептур с однократной валидацией и анализом влияния | FS-REC-V2-001 | mod-recipes | ADR-009 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-REC-V2-002 | Генерические рецептуры GMBR + PVL -> PMBR | FS-REC-V2-002 | mod-recipes | ADR-009 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-REC-V2-003 | Спецификации оборудования ESP для калибровки, проверки и очистки | FS-REC-V2-003 | mod-recipes | ADR-009 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-INV-V2-001 | Материалы, склад, партии/HU, контейнеры, FEFO, генеалогия и производственные заказы с раздельными правами inventory.* и orders.* | FS-INV-V2-001 | mod-inventory | ADR-007 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-OPR-001 | Рабочее место оператора: запуск доступного заказа и пошаговое исполнение рецепта (Line Clearance, взвешивание, предварительное взвешивание, IPC, отклонения, ЭП) | FS-OPR-001 | mod-operator | ARCHITECTURE v2.0 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-IPC-001 | Планы отбора проб, этикетки проб, заявки LIMS и учёт проб в балансе масс серии | FS-IPC-001 | mod-ipc | ARCHITECTURE v2.0 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-QA-V2-001 | Панель качества, RBE с переходом к исключениям, маршруты утверждения, CAPA и окончательный выпуск QP | FS-QA-V2-001 | mod-quality | ADR-007 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-CC-001 | Реестр запросов на изменение с оценкой влияния и привязкой межмодульных версий к одному CR | FS-CC-001 | mod-change-control | ADR-009 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-CC-002 | Автоматическое создание CR при изменении библиотечного элемента или утверждённого шаблона | FS-CC-002 | mod-change-control | ADR-009 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-RPT-V2-001 | Конструкторы этикеток и отчётов с SemVer-версионностью шаблонов и раздельным утверждением | FS-RPT-V2-001 | mod-reports | ADR-009 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-RPT-V2-002 | Прослеживаемость серия/этикетка -> версия шаблона и формирование подписанных отчётов (Word/PowerPoint) | FS-RPT-V2-002 | mod-reports | ADR-009 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-INT-V2-001 | Отслеживание сообщений Outbox/Inbox/DLQ по correlation_id с полным журналированием | FS-INT-V2-001 | mod-integrations | ADR-009 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-INT-V2-002 | Идемпотентная переотправка застрявших сообщений с обязательной причиной и записью в audit_trail | FS-INT-V2-002 | mod-integrations | ADR-009 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-EMS-001 | Мониторинг производственной среды (OPC UA, Store-and-Forward, EU GMP Annex 1) и привязка экскурсий к сериям и отклонениям | FS-EMS-001 | mod-ems | ARCHITECTURE v2.0 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-ANL-001 | OEE, выход годного, CPV, контроль Design Space и PQR/APR | FS-ANL-001 | mod-analytics | ARCHITECTURE v2.0 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-AUD-V2-001 | Независимый просмотр и криптографическая верификация audit_trail с фильтрами по модулю и версии, реестр ЭП | FS-AUD-V2-001 | mod-audit | ADR-006 | OQ/PQ (v2.0) | Запланировано (v2.0) |
+| URS-SER-V2-001 | Маркировка, сериализация и агрегация (GS1 SGTIN/SSCC, МДЛП), reconciliation | FS-SER-V2-001 | mod-serialization | ARCHITECTURE v2.0 | OQ/PQ (v2.0) | Запланировано (v2.0, финальная очередь) |

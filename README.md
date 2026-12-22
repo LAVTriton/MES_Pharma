@@ -150,3 +150,15 @@ cd deploy && docker compose up -d --build
 - Веб-интерфейс MES UI (с проксированием `/api/` и `/healthz`): `http://localhost:8088`
 - Прямой HTTP API ядра `mes-core`: `http://localhost:8080`
 - Эксплуатационная квалификация (`PQ-01`–`PQ-05`): `MES_PQ_BASE_URL=http://127.0.0.1:8088 MES_PQ_DB_URL=... go test -v -run TestStage5_PerformanceQualification ./internal/httpapi` (см. `docs/gmp-validation/PQ_REPORT.md`).
+
+
+## Project MES v2.0: расширяемая модульная платформа (проектирование)
+
+Версия 2.0 находится на стадии согласования архитектуры; прикладной код не изменён.
+
+- Архитектурная спецификация: [docs/architecture/PLATFORM_V2_MODULAR_ARCHITECTURE.md](docs/architecture/PLATFORM_V2_MODULAR_ARCHITECTURE.md) — `Platform Core`, контракт `ModuleManifest`, агрегатор модулей, 16 прикладных модулей, ролевая модель из 8 ролей, дорожная карта.
+- [ADR-006](docs/architecture/ADR-006-extensible-modular-platform-and-versioning.md) — расширяемая модульная платформа, версионность, Run Types.
+- [ADR-007](docs/architecture/ADR-007-eight-role-rbac-and-sod.md) — ролевая модель из 8 ролей и разделение обязанностей.
+- [ADR-008](docs/architecture/ADR-008-unified-objects-and-cleaning-engine.md) — единый модуль объектов, очистки, eLogbook.
+- [ADR-009](docs/architecture/ADR-009-modular-recipes-reports-and-integration-flows.md) — рецептуры, отчёты и потоки интеграции.
+- Требования v2.0 внесены в [матрицу трассируемости](docs/gmp-validation/TRACEABILITY_MATRIX.md).
